@@ -22,6 +22,11 @@
     return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(parsed);
   }
 
+  function formatDuration(ms) {
+    if (ms >= 1000) return (ms / 1000).toFixed(2) + " s";
+    return Math.round(ms) + " ms";
+  }
+
   function formatCoords(lat, lon) {
     if (typeof lat !== "number" || typeof lon !== "number") return "Coordinates unavailable";
     const ns = lat >= 0 ? "N" : "S";
@@ -77,12 +82,21 @@
       typeof web.score === "number" ? String(web.score) + " / 100 security controls" : "TLS and HTTP controls"
     );
 
-    setText($("#metricTime"), formatDate(data.scanned_at));
-    setText(
-      $("#metricDuration"),
-      data.elapsed_ms !== undefined ? String(data.elapsed_ms) + " ms total latency" : "Elapsed time unavailable"
-    );
-    setText($("#resultTarget"), target.host ? target.host.toUpperCase() : "NO TARGET LOCKED");
+    const elapsed = Number(data.elapsed_ms);
+    const timeEl = $("#metricTime");
+    setText(timeEl, Number.isFinite(elapsed) ? formatDuration(elapsed) : "N/A");
+    timeEl.classList.toggle("summary-value-muted", !Number.isFinite(elapsed));
+    timeEl.classList.toggle("summary-time", !Number.isFinite(elapsed));
+    setText($("#metricDuration"), data.scanned_at ? "Completed " + formatDate(data.scanned_at) : "Completion time unavailable");
+
+    // Summary notes truncate with an ellipsis; expose the full text on hover.
+    ["#metricHost", "#metricScore", "#metricPortNote", "#metricDuration"].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.title = el.textContent;
+    });
+    const chip = $("#resultTarget");
+    setText(chip, target.host || "No target");
+    chip.classList.toggle("is-set", Boolean(target.host));
   }
 
   function renderGlobeTelemetry(geo, scannedAt, globeInstance) {
@@ -296,7 +310,16 @@
     addKeyValue(grid, "Mail provider", posture.mail_provider || "Unavailable");
     addKeyValue(grid, "Edge / CDN", ports.edge_cdn && ports.edge_provider ? ports.edge_provider : "Direct / Unclassified");
     addKeyValue(grid, "Web endpoint", web.reachable ? (web.final_url || "Reachable") : "No HTTP response");
-    addKeyValue(grid, "Active probe", scope.active_probe_started ? "Completed in scope" : (ports.status || "Passive only"));
+    const probeLabels = {
+      disabled: "Disabled on this deployment",
+      scope_required: "Skipped (outside scope)",
+      error: "Probe failed"
+    };
+    addKeyValue(
+      grid,
+      "Active probe",
+      scope.active_probe_started ? "Completed in scope" : (probeLabels[ports.status] || "Passive only")
+    );
   }
 
   function renderWeb(web) {

@@ -15,7 +15,8 @@ def _make_resolver() -> dns.resolver.Resolver:
     return resolver
 
 
-def _query_records(qname: str, rdtype: str) -> list[str]:
+def _query_records(qname: str, rdtype: str) -> list[str] | None:
+    """Return answer strings, [] when the name has no such record, or None when the lookup failed."""
     resolver = _make_resolver()
     try:
         answers = resolver.resolve(qname, rdtype)
@@ -30,9 +31,13 @@ def _query_records(qname: str, rdtype: str) -> list[str]:
             else:
                 records.append(rdata.to_text().strip('"'))
         return records[:12]
-    except Exception as exc:
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer) as exc:
         log_event(logger, logging.DEBUG, "dns_query_empty", qname=qname, rdtype=rdtype, error_type=type(exc).__name__)
         return []
+    except Exception as exc:
+        # Timeouts and unreachable resolvers say nothing about whether a record exists.
+        log_event(logger, logging.DEBUG, "dns_query_failed", qname=qname, rdtype=rdtype, error_type=type(exc).__name__)
+        return None
 
 
 def _host_matches_suffix(hostname: str, suffixes: tuple[str, ...]) -> bool:
@@ -83,6 +88,7 @@ def fingerprint_providers(
     mx_records: list[str],
     txt_records: list[str],
     dmarc_records: list[str],
+    failed: frozenset[str] = frozenset(),
 ) -> dict:
     dns_provider = "Custom / Other"
     if any(_host_matches_suffix(ns, ("cloudflare.com",)) for ns in ns_records):
@@ -116,12 +122,27 @@ def fingerprint_providers(
     elif mx_records:
         mail_provider = mx_records[0].split()[-1].rstrip(".")
 
-    spf_ok, spf_status = evaluate_spf_policy(txt_records)
-    dmarc_enforced, dmarc_policy, dmarc_status = evaluate_dmarc_policy(dmarc_records)
+    if "TXT" in failed and not txt_records:
+        spf_ok, spf_status = False, "Unavailable"
+    else:
+        spf_ok, spf_status = evaluate_spf_policy(txt_records)
+    if "DMARC" in failed and not dmarc_records:
+        dmarc_enforced, dmarc_policy, dmarc_status = False, "unavailable", "Unavailable"
+    else:
+        dmarc_enforced, dmarc_policy, dmarc_status = evaluate_dmarc_policy(dmarc_records)
+
+    if ns_records:
+        dns_provider_label = dns_provider
+    else:
+        dns_provider_label = "Unavailable" if "NS" in failed else "No NS at this name"
+    if mx_records:
+        mail_provider_label = mail_provider
+    else:
+        mail_provider_label = "Unavailable" if "MX" in failed else "No MX Records"
 
     return {
-        "dns_provider": dns_provider if ns_records else "N/A (Direct IP)",
-        "mail_provider": mail_provider if mx_records else "No MX Records",
+        "dns_provider": dns_provider_label,
+        "mail_provider": mail_provider_label,
         "spf_configured": spf_ok,
         "spf_status": spf_status,
         "dmarc_configured": dmarc_enforced,
@@ -139,7 +160,7 @@ def resolve_dns_intel(host: str, primary_ip: str, is_ip: bool) -> dict:
         rev_name = ""
 
     if is_ip:
-        ptr_records = [r.rstrip(".") for r in _query_records(rev_name, "PTR")] if rev_name else []
+        ptr_records = [r.rstrip(".") for r in (_query_records(rev_name, "PTR") or [])] if rev_name else []
         return {
             "ptr": ptr_records,
             "records": {
@@ -169,6 +190,7 @@ def resolve_dns_intel(host: str, primary_ip: str, is_ip: bool) -> dict:
     }
 
     raw_results: dict[str, list[str]] = {}
+    failed: set[str] = set()
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {
             key: pool.submit(_query_records, qname, rdtype)
@@ -177,9 +199,13 @@ def resolve_dns_intel(host: str, primary_ip: str, is_ip: bool) -> dict:
         }
         for key, fut in futures.items():
             try:
-                raw_results[key] = fut.result(timeout=2.5)
+                result = fut.result(timeout=2.5)
             except Exception:
-                raw_results[key] = []
+                result = None
+            if result is None:
+                failed.add(key)
+                result = []
+            raw_results[key] = result
 
     ptr_records = [r.rstrip(".") for r in raw_results.get("PTR", [])]
     records = {
@@ -194,7 +220,9 @@ def resolve_dns_intel(host: str, primary_ip: str, is_ip: bool) -> dict:
     if dmarc_records:
         records["DMARC"] = dmarc_records
 
-    posture = fingerprint_providers(records["NS"], records["MX"], records["TXT"], dmarc_records)
+    posture = fingerprint_providers(
+        records["NS"], records["MX"], records["TXT"], dmarc_records, frozenset(failed)
+    )
 
     return {
         "ptr": ptr_records,
