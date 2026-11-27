@@ -2,7 +2,10 @@ import pytest
 
 import app as app_module
 from app import app
-from recon.dns_intel import evaluate_dmarc_policy
+import dns.resolver
+
+from recon import dns_intel
+from recon.dns_intel import evaluate_dmarc_policy, fingerprint_providers
 from recon.geo_intel import _safe_coord, fetch_geo_intel
 from recon.scope import active_scan_scope
 from recon.validator import (
@@ -282,10 +285,43 @@ def test_privacy_page_discloses_local_globe_and_current_providers() -> None:
 def test_not_found_and_server_error_pages() -> None:
     response = app.test_client().get("/missing-route")
     assert response.status_code == 404
-    assert b"REQUEST / 404" in response.data
+    assert b"Error 404" in response.data
     assert b"Return to workbench" in response.data
 
     with app.test_request_context("/boom"):
         rendered, status = app_module.server_error(RuntimeError("boom"))
         assert status == 500
-        assert "ENGINE / 500" in rendered
+        assert "Error 500" in rendered
+
+
+def test_dns_lookup_failure_is_not_reported_as_missing_policy() -> None:
+    posture = fingerprint_providers([], [], [], [], frozenset({"NS", "MX", "TXT", "DMARC"}))
+    assert posture["spf_status"] == "Unavailable"
+    assert posture["dmarc_policy"] == "unavailable"
+    assert posture["dns_provider"] == "Unavailable"
+    assert posture["mail_provider"] == "Unavailable"
+
+
+def test_dns_empty_answers_still_flag_missing_policy() -> None:
+    posture = fingerprint_providers([], [], [], [])
+    assert posture["spf_status"] == "Missing SPF record"
+    assert posture["dmarc_policy"] == "missing"
+    assert posture["dns_provider"] == "No NS at this name"
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (dns.resolver.NXDOMAIN(), []),
+        (dns.resolver.NoAnswer(), []),
+        (dns.resolver.LifetimeTimeout(timeout=2.0, errors=[]), None),
+        (dns.resolver.NoNameservers(), None),
+    ],
+)
+def test_query_records_separates_absent_from_failed(monkeypatch: pytest.MonkeyPatch, exc: Exception, expected) -> None:
+    class _Resolver:
+        def resolve(self, *_args):
+            raise exc
+
+    monkeypatch.setattr(dns_intel, "_make_resolver", lambda: _Resolver())
+    assert dns_intel._query_records("example.com", "TXT") == expected

@@ -229,7 +229,7 @@
             penDown = false;
           }
         }
-        ctx.strokeStyle = lat === 0 ? "rgba(57, 255, 136, 0.20)" : "rgba(128, 173, 148, 0.12)";
+        ctx.strokeStyle = lat === 0 ? "rgba(110, 168, 254, 0.20)" : "rgba(140, 150, 170, 0.12)";
         ctx.stroke();
       }
 
@@ -250,7 +250,7 @@
             penDown = false;
           }
         }
-        ctx.strokeStyle = lon === 0 ? "rgba(57, 255, 136, 0.18)" : "rgba(128, 173, 148, 0.11)";
+        ctx.strokeStyle = lon === 0 ? "rgba(110, 168, 254, 0.18)" : "rgba(140, 150, 170, 0.11)";
         ctx.stroke();
       }
       ctx.restore();
@@ -264,32 +264,28 @@
 
       LANDMASSES.forEach((poly) => {
         const projected = poly.map(([lon, lat]) => project(lat, lon, rotLon, rotLat, radius, cx, cy));
-        let anyVisible = false;
-        for (let i = 0; i < projected.length; i++) {
-          if (projected[i].z > -0.15) {
-            anyVisible = true;
-            break;
-          }
-        }
-        if (!anyVisible) return;
+        if (!projected.some((pt) => pt.visible)) return;
 
-        // Fill landmass hemisphere segment
+        // Fill landmass: points on the far hemisphere are pinned to the limb so
+        // the polygon stays a single closed path. Skipping them instead split the
+        // fill into auto-closed subpaths, which painted wedge artifacts.
         ctx.beginPath();
-        let started = false;
         for (let i = 0; i < projected.length; i++) {
           const pt = projected[i];
-          if (pt.z >= -0.04) {
-            if (!started) {
-              ctx.moveTo(pt.x, pt.y);
-              started = true;
-            } else {
-              ctx.lineTo(pt.x, pt.y);
-            }
-          } else {
-            started = false;
+          let x = pt.x;
+          let y = pt.y;
+          if (!pt.visible) {
+            const dx = pt.x - cx;
+            const dy = pt.y - cy;
+            const len = Math.hypot(dx, dy) || 1;
+            x = cx + (dx / len) * radius;
+            y = cy + (dy / len) * radius;
           }
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
         }
-        ctx.fillStyle = "rgba(25, 62, 43, 0.42)";
+        ctx.closePath();
+        ctx.fillStyle = "rgba(60, 68, 84, 0.55)";
         ctx.fill();
 
         // Crisp tactical coastline stroke
@@ -308,7 +304,7 @@
             penDown = false;
           }
         }
-        ctx.strokeStyle = "rgba(82, 214, 138, 0.58)";
+        ctx.strokeStyle = "rgba(156, 170, 194, 0.55)";
         ctx.lineWidth = 1.15;
         ctx.stroke();
       });
@@ -359,7 +355,7 @@
           penDown = false;
         }
       }
-      ctx.strokeStyle = "rgba(57, 255, 136, 0.78)";
+      ctx.strokeStyle = "rgba(110, 168, 254, 0.78)";
       ctx.lineWidth = 1.8;
       ctx.setLineDash([4, 3]);
       ctx.stroke();
@@ -373,7 +369,7 @@
         if (pp.visible) {
           ctx.beginPath();
           ctx.arc(pp.x, pp.y, 3.2, 0, TWO_PI);
-          ctx.fillStyle = "#eef5f0";
+          ctx.fillStyle = "#e6e8ec";
           ctx.fill();
         }
       }
@@ -394,12 +390,12 @@
       // Expanding ping ring
       ctx.beginPath();
       ctx.arc(p.x, p.y, outerR, 0, TWO_PI);
-      ctx.strokeStyle = `rgba(57, 255, 136, ${outerAlpha.toFixed(2)})`;
+      ctx.strokeStyle = `rgba(110, 168, 254, ${outerAlpha.toFixed(2)})`;
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
       // Tactical crosshair ticks
-      ctx.strokeStyle = "rgba(57, 255, 136, 0.9)";
+      ctx.strokeStyle = "rgba(110, 168, 254, 0.9)";
       ctx.lineWidth = 1.25;
       const tickIn = 7;
       const tickOut = 13;
@@ -417,10 +413,10 @@
       // Core beacon
       ctx.beginPath();
       ctx.arc(p.x, p.y, 4.2, 0, TWO_PI);
-      ctx.fillStyle = "#39ff88";
+      ctx.fillStyle = "#6ea8fe";
       ctx.fill();
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "#06110a";
+      ctx.strokeStyle = "#0d0f13";
       ctx.stroke();
 
       // Callout label
@@ -434,15 +430,15 @@
         const bx = flipLeft ? p.x - boxW - 14 : p.x + 14;
         const by = Math.max(10, Math.min(height - boxH - 10, p.y - 11));
 
-        ctx.fillStyle = "rgba(7, 12, 9, 0.92)";
-        ctx.strokeStyle = "rgba(57, 255, 136, 0.55)";
+        ctx.fillStyle = "rgba(18, 21, 27, 0.92)";
+        ctx.strokeStyle = "rgba(110, 168, 254, 0.55)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.rect(bx, by, boxW, boxH);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = "#eef5f0";
+        ctx.fillStyle = "#e6e8ec";
         ctx.fillText(tag, bx + 7, by + 15);
       }
 
@@ -458,9 +454,9 @@
 
       // Subtle atmospheric halo
       const halo = ctx.createRadialGradient(cx, cy, radius * 0.78, cx, cy, radius * 1.18);
-      halo.addColorStop(0, "rgba(57, 255, 136, 0.06)");
-      halo.addColorStop(0.7, "rgba(57, 255, 136, 0.03)");
-      halo.addColorStop(1, "rgba(57, 255, 136, 0)");
+      halo.addColorStop(0, "rgba(110, 168, 254, 0.06)");
+      halo.addColorStop(0.7, "rgba(110, 168, 254, 0.03)");
+      halo.addColorStop(1, "rgba(110, 168, 254, 0)");
       ctx.beginPath();
       ctx.arc(cx, cy, radius * 1.18, 0, TWO_PI);
       ctx.fillStyle = halo;
@@ -475,9 +471,9 @@
         cy,
         radius
       );
-      sphereGrad.addColorStop(0, "#14241c");
-      sphereGrad.addColorStop(0.65, "#0b1410");
-      sphereGrad.addColorStop(1, "#060a08");
+      sphereGrad.addColorStop(0, "#20242d");
+      sphereGrad.addColorStop(0.65, "#15181e");
+      sphereGrad.addColorStop(1, "#0d0f13");
 
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, TWO_PI);
@@ -493,13 +489,13 @@
       // Outer precision rim ring
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, TWO_PI);
-      ctx.strokeStyle = activeTarget ? "rgba(57, 255, 136, 0.48)" : "rgba(116, 158, 135, 0.32)";
+      ctx.strokeStyle = activeTarget ? "rgba(110, 168, 254, 0.48)" : "rgba(120, 130, 150, 0.35)";
       ctx.lineWidth = 1.25;
       ctx.stroke();
 
       // Subtle outer compass tick ring
       ctx.save();
-      ctx.strokeStyle = "rgba(128, 173, 148, 0.16)";
+      ctx.strokeStyle = "rgba(140, 150, 170, 0.16)";
       ctx.lineWidth = 1;
       for (let i = 0; i < 36; i++) {
         const angle = (i * 10) * DEG;

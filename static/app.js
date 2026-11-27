@@ -27,18 +27,76 @@
   function setStatus(state, detail) {
     if (!runState) return;
     runState.dataset.state = state;
-    const labels = { idle: "Standby", scanning: "Scanning", completed: "Locked", error: "Fault" };
+    const labels = { idle: "Standby", scanning: "Scanning", completed: "Complete", error: "Failed" };
     const codes = { idle: "NR / 00", scanning: "NR / 01", completed: "NR / 02", error: "NR / ERR" };
     setText($("#statusLabel"), labels[state] || "Standby");
     setText($("#statusDetail"), detail || "Ready for target input");
     setText($("#statusCode"), codes[state] || "NR / 00");
   }
 
-  function setApiStatus(online) {
+  const API_LABELS = {
+    checking: "CHECKING ENGINE",
+    online: "ENGINE ONLINE",
+    offline: "ENGINE OFFLINE",
+    network: "NO NETWORK"
+  };
+  const HEALTH_INTERVAL_MS = 60000;
+  const RETRY_BASE_MS = 4000;
+  const RETRY_MAX_MS = 60000;
+  let healthTimer = null;
+  let healthFailures = 0;
+  let healthInFlight = false;
+
+  function setApiStatus(state) {
     const indicator = $("#apiIndicator");
     if (!indicator) return;
-    indicator.dataset.state = online ? "online" : "offline";
-    setText($("#apiStatus"), online ? "ENGINE ONLINE" : "ENGINE OFFLINE");
+    const visual = state === "network" ? "offline" : state;
+    indicator.dataset.state = visual;
+    setText($("#apiStatus"), API_LABELS[state] || API_LABELS.checking);
+    indicator.title = state === "online"
+      ? "Engine reachable. Click to re-check."
+      : "Engine unreachable. Click to retry now.";
+  }
+
+  function scheduleHealth(delay) {
+    window.clearTimeout(healthTimer);
+    healthTimer = window.setTimeout(checkEngine, delay);
+  }
+
+  function retryDelay() {
+    const backoff = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * Math.pow(2, Math.max(0, healthFailures - 1)));
+    return backoff + Math.round(Math.random() * 1000);
+  }
+
+  function markEngine(online) {
+    if (online) {
+      healthFailures = 0;
+      setApiStatus("online");
+      scheduleHealth(HEALTH_INTERVAL_MS);
+    } else {
+      healthFailures += 1;
+      setApiStatus(navigator.onLine === false ? "network" : "offline");
+      scheduleHealth(retryDelay());
+    }
+  }
+
+  async function checkEngine() {
+    window.clearTimeout(healthTimer);
+    if (document.hidden) return; // resumed by visibilitychange
+    if (navigator.onLine === false) {
+      markEngine(false);
+      return;
+    }
+    if (healthInFlight) return;
+    healthInFlight = true;
+    try {
+      await window.NetReconApi.checkHealth();
+      markEngine(true);
+    } catch (_error) {
+      markEngine(false);
+    } finally {
+      healthInFlight = false;
+    }
   }
 
   function showError(message, warning) {
@@ -76,7 +134,7 @@
     recentTargets.replaceChildren();
     const history = loadHistory();
     const list = history.length ? history : DEFAULT_SAMPLES;
-    recentTargets.appendChild(makeEl("span", "recent-label", history.length ? "RECENT" : "QUICK PROBE"));
+    recentTargets.appendChild(makeEl("span", "recent-label", history.length ? "Recent" : "Try"));
     list.forEach((host) => {
       const button = makeEl("button", "recent-chip", host);
       button.type = "button";
@@ -116,12 +174,26 @@
     }
   }
 
-  async function initHealth() {
-    try {
-      await window.NetReconApi.checkHealth();
-      setApiStatus(true);
-    } catch (_error) {
-      setApiStatus(false);
+  function initHealth() {
+    setApiStatus("checking");
+    checkEngine();
+    window.addEventListener("offline", () => {
+      window.clearTimeout(healthTimer);
+      setApiStatus("network");
+    });
+    window.addEventListener("online", () => {
+      setApiStatus("checking");
+      checkEngine();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) checkEngine();
+    });
+    const indicator = $("#apiIndicator");
+    if (indicator) {
+      indicator.addEventListener("click", () => {
+        setApiStatus("checking");
+        checkEngine();
+      });
     }
   }
 
@@ -143,6 +215,13 @@
       return;
     }
 
+    if (navigator.onLine === false) {
+      setStatus("error", "No network connection");
+      showError("You appear to be offline. Reconnect to the internet and retry the scan.");
+      setApiStatus("network");
+      return;
+    }
+
     clearError();
     scanInProgress = true;
     setStatus("scanning", "Resolving DNS, TLS, headers, and geolocation");
@@ -154,11 +233,17 @@
     try {
       const data = await window.NetReconApi.runRecon(target);
       renderScan(data);
-      setStatus("completed", data.partial ? "Locked with partial module data" : "Telemetry locked");
+      markEngine(true);
+      setStatus("completed", data.partial ? "Partial results, some modules unavailable" : "All modules reported");
     } catch (error) {
       const msg = error && error.message ? error.message : "Unable to contact NetRecon engine.";
-      setStatus("error", error && error.status === 429 ? "Rate limit reached" : "Scan failed");
+      const label = error && error.status === 429
+        ? "Rate limit reached"
+        : (error && error.network ? "Engine unreachable" : "Scan failed");
+      setStatus("error", label);
       showError(msg);
+      if (error && error.network) markEngine(false);
+      else if (error && typeof error.status === "number" && error.status > 0 && error.status !== 408) markEngine(true);
     } finally {
       scanInProgress = false;
       scanButton.disabled = false;
