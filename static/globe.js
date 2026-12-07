@@ -1,660 +1,729 @@
 (() => {
   "use strict";
 
-  const DEG = Math.PI / 180;
-  const TWO_PI = Math.PI * 2;
+  // Interactive orthographic globe drawn on a 2D canvas.
+  // Geography: Natural Earth 1:110m countries (world-atlas), served from /static/data.
+  // Projection and clipping: d3-geo, bundled locally in /static/vendor/geo.lib.js.
+  // Nothing is loaded from a third party origin, so the strict self only CSP holds.
 
-  // Simplified vector landmass outlines [lon, lat] for crisp 3D orthographic rendering
-  const LANDMASSES = [
-    // North America
-    [
-      [-166, 65], [-161, 59], [-152, 60], [-141, 60], [-131, 54], [-125, 49],
-      [-124, 42], [-121, 35], [-117, 32], [-110, 24], [-105, 20], [-97, 16],
-      [-88, 13], [-83, 9], [-78, 8], [-82, 14], [-87, 21], [-90, 21], [-97, 22],
-      [-97, 27], [-90, 29], [-83, 29], [-81, 25], [-80, 31], [-75, 35], [-74, 40],
-      [-70, 42], [-66, 45], [-60, 46], [-53, 47], [-56, 52], [-64, 58], [-78, 62],
-      [-82, 55], [-92, 57], [-95, 64], [-110, 68], [-128, 70], [-142, 70], [-156, 71],
-      [-166, 68]
-    ],
-    // Greenland
-    [
-      [-51, 60], [-42, 60], [-34, 67], [-20, 72], [-18, 80], [-36, 83],
-      [-55, 81], [-68, 76], [-56, 68]
-    ],
-    // South America
-    [
-      [-78, 9], [-72, 11], [-62, 10], [-51, 2], [-44, -3], [-35, -6],
-      [-38, -14], [-41, -22], [-48, -26], [-53, -34], [-58, -38], [-65, -42],
-      [-68, -52], [-72, -55], [-75, -48], [-73, -38], [-71, -24], [-76, -15],
-      [-81, -5], [-79, 2]
-    ],
-    // Europe
-    [
-      [-9, 37], [-9, 43], [-2, 43], [-5, 48], [2, 51], [8, 54], [10, 57],
-      [14, 54], [20, 55], [24, 59], [28, 60], [22, 65], [30, 70], [42, 67],
-      [58, 68], [60, 58], [48, 46], [38, 45], [29, 41], [23, 37], [19, 40],
-      [14, 45], [16, 40], [12, 42], [6, 43], [0, 39], [-5, 36]
-    ],
-    // UK and Ireland
-    [
-      [-6, 50], [-2, 51], [2, 52], [-1, 55], [-3, 58], [-6, 57], [-5, 53]
-    ],
-    // Scandinavia
-    [
-      [5, 59], [10, 59], [12, 56], [18, 59], [21, 64], [26, 70], [18, 69],
-      [11, 64], [5, 61]
-    ],
-    // Africa
-    [
-      [-17, 15], [-13, 27], [-6, 35], [10, 37], [15, 32], [25, 32], [32, 31],
-      [39, 21], [43, 12], [51, 12], [47, 4], [41, -2], [40, -11], [35, -20],
-      [32, -26], [28, -33], [19, -35], [15, -26], [12, -16], [12, -6], [9, 4],
-      [2, 6], [-8, 5], [-15, 11]
-    ],
-    // Madagascar
-    [
-      [44, -25], [47, -25], [50, -15], [49, -12], [45, -18]
-    ],
-    // Asia and Middle East
-    [
-      [29, 41], [36, 37], [35, 31], [43, 13], [54, 17], [59, 22], [50, 28],
-      [56, 26], [62, 25], [68, 24], [73, 18], [77, 8], [82, 16], [89, 22],
-      [96, 17], [100, 12], [103, 2], [104, 10], [109, 13], [108, 21], [116, 23],
-      [121, 29], [122, 37], [128, 35], [130, 42], [136, 45], [141, 53], [150, 59],
-      [161, 60], [174, 65], [178, 68], [160, 70], [136, 72], [114, 74], [95, 76],
-      [75, 72], [60, 69], [58, 58], [48, 46], [39, 44]
-    ],
-    // Japan
-    [
-      [130, 31], [134, 34], [140, 36], [141, 41], [145, 44], [141, 44],
-      [137, 37], [131, 34]
-    ],
-    // Indonesia (Sumatra / Java / Borneo)
-    [
-      [96, 5], [101, 1], [106, -6], [114, -8], [111, -7], [103, -2], [97, 2]
-    ],
-    [
-      [109, 1], [115, 5], [119, 1], [116, -3], [111, -3]
-    ],
-    // Australia
-    [
-      [114, -22], [122, -18], [130, -12], [136, -12], [142, -11], [146, -18],
-      [153, -26], [151, -34], [147, -38], [139, -36], [131, -32], [122, -34],
-      [115, -34], [113, -26]
-    ],
-    // New Zealand
-    [
-      [167, -46], [172, -43], [175, -38], [178, -37], [175, -41], [169, -46]
-    ]
-  ];
+  const DATA_URL = "/static/data/countries-110m.json";
+  const MIN_ZOOM = 0.85;
+  const MAX_ZOOM = 8;
+  const IDLE_SPIN = 0.06; // degrees per frame
+  const FLY_MS = 1100;
 
-  // Passive backbone telemetry reference hubs for ambient situational context
-  const REFERENCE_HUBS = [
-    { name: "Ashburn", lat: 39.04, lon: -77.49 },
-    { name: "Frankfurt", lat: 50.11, lon: 8.68 },
-    { name: "London", lat: 51.51, lon: -0.13 },
-    { name: "Lagos", lat: 6.52, lon: 3.38 },
-    { name: "Singapore", lat: 1.35, lon: 103.82 },
-    { name: "Tokyo", lat: 35.68, lon: 139.65 },
-    { name: "Sao Paulo", lat: -23.55, lon: -46.63 },
-    { name: "Sydney", lat: -33.87, lon: 151.21 }
-  ];
+  const COLORS = {
+    halo: "rgba(57, 255, 136, 0.07)",
+    sphereTop: "#121a16",
+    sphereBottom: "#070a09",
+    graticule: "rgba(138, 154, 146, 0.10)",
+    equator: "rgba(57, 255, 136, 0.16)",
+    land: "#16201b",
+    landHover: "#1f3a2b",
+    landTarget: "#173326",
+    border: "rgba(138, 154, 146, 0.30)",
+    coast: "rgba(160, 196, 176, 0.62)",
+    rim: "rgba(57, 255, 136, 0.34)",
+    accent: "#39ff88",
+    accentSoft: "rgba(57, 255, 136, 0.55)",
+    origin: "#f5b83d",
+    history: "rgba(245, 184, 61, 0.75)",
+    text: "#e6ede9",
+    labelBg: "rgba(10, 15, 13, 0.92)"
+  };
 
-  function project(latDeg, lonDeg, rotLon, rotLat, radius, cx, cy) {
-    const phi = latDeg * DEG;
-    const lambda = lonDeg * DEG - rotLon;
-    const cosPhi = Math.cos(phi);
-    const sinPhi = Math.sin(phi);
-    const cosLam = Math.cos(lambda);
-    const sinLam = Math.sin(lambda);
-    const cosRotLat = Math.cos(rotLat);
-    const sinRotLat = Math.sin(rotLat);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-    const x = cosPhi * sinLam;
-    const y = sinPhi * cosRotLat - cosPhi * cosLam * sinRotLat;
-    const z = sinPhi * sinRotLat + cosPhi * cosLam * cosRotLat;
-
-    return {
-      x: cx + x * radius,
-      y: cy - y * radius,
-      z: z,
-      visible: z >= 0
-    };
-  }
-
-  function interpolateArc(a, b, steps) {
-    const lat1 = a.lat * DEG;
-    const lon1 = a.lon * DEG;
-    const lat2 = b.lat * DEG;
-    const lon2 = b.lon * DEG;
-
-    const x1 = Math.cos(lat1) * Math.cos(lon1);
-    const y1 = Math.cos(lat1) * Math.sin(lon1);
-    const z1 = Math.sin(lat1);
-
-    const x2 = Math.cos(lat2) * Math.cos(lon2);
-    const y2 = Math.cos(lat2) * Math.sin(lon2);
-    const z2 = Math.sin(lat2);
-
-    const dot = Math.max(-1, Math.min(1, x1 * x2 + y1 * y2 + z1 * z2));
-    const omega = Math.acos(dot);
-    const points = [];
-
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      let x, y, z;
-      if (omega < 0.001) {
-        x = x1 + (x2 - x1) * t;
-        y = y1 + (y2 - y1) * t;
-        z = z1 + (z2 - z1) * t;
-      } else {
-        const sinO = Math.sin(omega);
-        const w1 = Math.sin((1 - t) * omega) / sinO;
-        const w2 = Math.sin(t * omega) / sinO;
-        x = w1 * x1 + w2 * x2;
-        y = w1 * y1 + w2 * y2;
-        z = w1 * z1 + w2 * z2;
-      }
-      const norm = Math.hypot(x, y, z) || 1;
-      const lat = Math.asin(z / norm) / DEG;
-      const lon = Math.atan2(y / norm, x / norm) / DEG;
-      const lift = 1 + Math.sin(t * Math.PI) * 0.14;
-      points.push({ lat, lon, lift });
-    }
-    return points;
-  }
-
-  function normalizeAngle(rad) {
-    let a = rad % TWO_PI;
-    if (a > Math.PI) a -= TWO_PI;
-    if (a < -Math.PI) a += TWO_PI;
+  function wrapLon(lon) {
+    let a = ((lon + 180) % 360 + 360) % 360 - 180;
+    if (a === -180) a = 180;
     return a;
   }
 
-  function createGlobe(canvas) {
+  function readOrigin(canvas) {
+    const raw = String(canvas.dataset.origin || "").split(",").map(Number);
+    if (raw.length === 2 && raw.every(Number.isFinite)) {
+      return { lat: raw[0], lon: raw[1], label: canvas.dataset.originLabel || "Probe origin" };
+    }
+    return null;
+  }
+
+  function createGlobe(canvas, options) {
+    const opts = options || {};
+    const lib = window.NetReconGeoLib;
     const ctx = canvas.getContext("2d");
-    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!lib || !ctx) {
+      return createFallback();
+    }
+
+    const reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const projection = lib.geoOrthographic().clipAngle(90).precision(0.4);
+    const path = lib.geoPath(projection, ctx);
+    const graticule = lib.geoGraticule10();
+    const sphere = { type: "Sphere" };
+    const equator = { type: "LineString", coordinates: [[-180, 0], [-90, 0], [0, 0], [90, 0], [180, 0]] };
 
     let width = 400;
     let height = 340;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = 1;
+    let baseScale = 150;
 
-    let rotLon = 10 * DEG;
-    let rotLat = 16 * DEG;
-    let targetRotLon = null;
-    let targetRotLat = null;
-    let zoom = 1.0;
-    let isPaused = Boolean(reducedMotion);
-    let isDragging = false;
-    let dragX = 0;
-    let dragY = 0;
-    let animFrame = null;
-    let pulsePhase = 0;
-    let arcProgress = 0;
+    let rotation = [-12, -18, 0]; // d3 rotate: [-lon, -lat, roll]
+    let zoom = 1;
+    let paused = reducedMotion;
+    let visible = true;
 
-    let activeTarget = null;
-    let originNode = { lat: 6.52, lon: 3.38, name: "Origin" };
-    let activeArc = [];
-    let trackedHistory = [];
+    let countries = [];
+    let borders = null;
+    let land = null;
+    let dataState = "loading";
 
+    let hovered = null;
+    let pointerLonLat = null;
+    let target = null;
+    let targetCountry = null;
+    let arc = null;
+    let arcProgress = 1;
+    const origin = readOrigin(canvas);
+    const history = [];
+
+    let pulse = 0;
+    let fly = null;
+    let inertia = null;
+    let frame = null;
+    let lastInteraction = 0;
+
+    const pointers = new Map();
+    let drag = null;
+    let pinch = null;
+    let downAt = null;
+
+    // Data
+    fetch(DATA_URL, { credentials: "same-origin" })
+      .then((res) => {
+        if (!res.ok) throw new Error("geo data " + res.status);
+        return res.json();
+      })
+      .then((topo) => {
+        const fc = lib.feature(topo, topo.objects.countries);
+        countries = fc.features.map((f) => ({
+          type: f.type,
+          geometry: f.geometry,
+          properties: { name: (f.properties && f.properties.name) || "Unknown" }
+        }));
+        borders = lib.mesh(topo, topo.objects.countries, (a, b) => a !== b);
+        land = lib.mesh(topo, topo.objects.countries, (a, b) => a === b);
+        dataState = "ready";
+        if (target) targetCountry = countryAt([target.lon, target.lat]);
+        requestDraw();
+      })
+      .catch(() => {
+        dataState = "failed";
+        requestDraw();
+      });
+
+    function countryAt(lonLat) {
+      if (!lonLat) return null;
+      for (let i = 0; i < countries.length; i++) {
+        if (lib.geoContains(countries[i], lonLat)) return countries[i];
+      }
+      return null;
+    }
+
+    // Layout
     function resize() {
       const rect = canvas.getBoundingClientRect();
-      width = Math.max(240, Math.round(rect.width || 400));
-      height = Math.max(220, Math.round(rect.height || 340));
+      width = Math.max(200, Math.round(rect.width || 400));
+      height = Math.max(200, Math.round(rect.height || 340));
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw();
+      baseScale = Math.min(width, height) * 0.43;
+      requestDraw();
     }
 
-    function drawGraticule(radius, cx, cy) {
-      ctx.save();
-      ctx.lineWidth = 0.75;
-
-      // Latitude rings
-      for (let lat = -60; lat <= 60; lat += 30) {
-        ctx.beginPath();
-        let penDown = false;
-        for (let lon = -180; lon <= 180; lon += 6) {
-          const p = project(lat, lon, rotLon, rotLat, radius, cx, cy);
-          if (p.visible) {
-            if (!penDown) {
-              ctx.moveTo(p.x, p.y);
-              penDown = true;
-            } else {
-              ctx.lineTo(p.x, p.y);
-            }
-          } else {
-            penDown = false;
-          }
-        }
-        ctx.strokeStyle = lat === 0 ? "rgba(110, 168, 254, 0.20)" : "rgba(140, 150, 170, 0.12)";
-        ctx.stroke();
-      }
-
-      // Longitude meridians
-      for (let lon = -180; lon < 180; lon += 30) {
-        ctx.beginPath();
-        let penDown = false;
-        for (let lat = -84; lat <= 84; lat += 6) {
-          const p = project(lat, lon, rotLon, rotLat, radius, cx, cy);
-          if (p.visible) {
-            if (!penDown) {
-              ctx.moveTo(p.x, p.y);
-              penDown = true;
-            } else {
-              ctx.lineTo(p.x, p.y);
-            }
-          } else {
-            penDown = false;
-          }
-        }
-        ctx.strokeStyle = lon === 0 ? "rgba(110, 168, 254, 0.18)" : "rgba(140, 150, 170, 0.11)";
-        ctx.stroke();
-      }
-      ctx.restore();
+    function applyProjection() {
+      projection
+        .translate([width / 2, height / 2])
+        .scale(baseScale * zoom)
+        .rotate(rotation);
     }
 
-    function drawLandmasses(radius, cx, cy) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, TWO_PI);
-      ctx.clip();
-
-      LANDMASSES.forEach((poly) => {
-        const projected = poly.map(([lon, lat]) => project(lat, lon, rotLon, rotLat, radius, cx, cy));
-        if (!projected.some((pt) => pt.visible)) return;
-
-        // Fill landmass: points on the far hemisphere are pinned to the limb so
-        // the polygon stays a single closed path. Skipping them instead split the
-        // fill into auto-closed subpaths, which painted wedge artifacts.
-        ctx.beginPath();
-        for (let i = 0; i < projected.length; i++) {
-          const pt = projected[i];
-          let x = pt.x;
-          let y = pt.y;
-          if (!pt.visible) {
-            const dx = pt.x - cx;
-            const dy = pt.y - cy;
-            const len = Math.hypot(dx, dy) || 1;
-            x = cx + (dx / len) * radius;
-            y = cy + (dy / len) * radius;
-          }
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.closePath();
-        ctx.fillStyle = "rgba(60, 68, 84, 0.55)";
-        ctx.fill();
-
-        // Crisp tactical coastline stroke
-        ctx.beginPath();
-        let penDown = false;
-        for (let i = 0; i <= projected.length; i++) {
-          const pt = projected[i % projected.length];
-          if (pt.visible) {
-            if (!penDown) {
-              ctx.moveTo(pt.x, pt.y);
-              penDown = true;
-            } else {
-              ctx.lineTo(pt.x, pt.y);
-            }
-          } else {
-            penDown = false;
-          }
-        }
-        ctx.strokeStyle = "rgba(156, 170, 194, 0.55)";
-        ctx.lineWidth = 1.15;
-        ctx.stroke();
-      });
-
-      ctx.restore();
-    }
-
-    function drawReferenceHubs(radius, cx, cy) {
-      REFERENCE_HUBS.forEach((hub) => {
-        const p = project(hub.lat, hub.lon, rotLon, rotLat, radius, cx, cy);
-        if (!p.visible) return;
-        const alpha = 0.25 + p.z * 0.45;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 2, 0, TWO_PI);
-        ctx.fillStyle = `rgba(143, 189, 162, ${alpha.toFixed(2)})`;
-        ctx.fill();
-      });
-
-      trackedHistory.forEach((node) => {
-        if (activeTarget && node.lat === activeTarget.lat && node.lon === activeTarget.lon) return;
-        const p = project(node.lat, node.lon, rotLon, rotLat, radius, cx, cy);
-        if (!p.visible) return;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 3, 0, TWO_PI);
-        ctx.fillStyle = "rgba(245, 184, 65, 0.78)";
-        ctx.fill();
-      });
-    }
-
-    function drawTrackingArc(radius, cx, cy) {
-      if (!activeArc.length) return;
-      ctx.save();
-      ctx.beginPath();
-      let penDown = false;
-      const limit = Math.max(2, Math.floor(activeArc.length * Math.min(1, arcProgress)));
-
-      for (let i = 0; i < limit; i++) {
-        const node = activeArc[i];
-        const p = project(node.lat, node.lon, rotLon, rotLat, radius * node.lift, cx, cy);
-        if (p.z > -0.1) {
-          if (!penDown) {
-            ctx.moveTo(p.x, p.y);
-            penDown = true;
-          } else {
-            ctx.lineTo(p.x, p.y);
-          }
-        } else {
-          penDown = false;
-        }
-      }
-      ctx.strokeStyle = "rgba(110, 168, 254, 0.78)";
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([4, 3]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Moving packet indicator along the arc
-      const packetIdx = Math.floor(((pulsePhase * 0.45) % 1) * (activeArc.length - 1));
-      const packetNode = activeArc[packetIdx];
-      if (packetNode) {
-        const pp = project(packetNode.lat, packetNode.lon, rotLon, rotLat, radius * packetNode.lift, cx, cy);
-        if (pp.visible) {
-          ctx.beginPath();
-          ctx.arc(pp.x, pp.y, 3.2, 0, TWO_PI);
-          ctx.fillStyle = "#e6e8ec";
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-    }
-
-    function drawTargetReticle(radius, cx, cy) {
-      if (!activeTarget) return;
-      const p = project(activeTarget.lat, activeTarget.lon, rotLon, rotLat, radius, cx, cy);
-      if (!p.visible) return;
-
-      const ringPulse = (pulsePhase % 1);
-      const outerR = 8 + ringPulse * 18;
-      const outerAlpha = Math.max(0, 0.75 * (1 - ringPulse));
-
-      ctx.save();
-
-      // Expanding ping ring
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, outerR, 0, TWO_PI);
-      ctx.strokeStyle = `rgba(110, 168, 254, ${outerAlpha.toFixed(2)})`;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-
-      // Tactical crosshair ticks
-      ctx.strokeStyle = "rgba(110, 168, 254, 0.9)";
-      ctx.lineWidth = 1.25;
-      const tickIn = 7;
-      const tickOut = 13;
-      ctx.beginPath();
-      ctx.moveTo(p.x - tickOut, p.y);
-      ctx.lineTo(p.x - tickIn, p.y);
-      ctx.moveTo(p.x + tickIn, p.y);
-      ctx.lineTo(p.x + tickOut, p.y);
-      ctx.moveTo(p.x, p.y - tickOut);
-      ctx.lineTo(p.x, p.y - tickIn);
-      ctx.moveTo(p.x, p.y + tickIn);
-      ctx.lineTo(p.x, p.y + tickOut);
-      ctx.stroke();
-
-      // Core beacon
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 4.2, 0, TWO_PI);
-      ctx.fillStyle = "#6ea8fe";
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "#0d0f13";
-      ctx.stroke();
-
-      // Callout label
-      if (activeTarget.label) {
-        const tag = activeTarget.label.slice(0, 26);
-        ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
-        const tw = ctx.measureText(tag).width;
-        const boxW = tw + 14;
-        const boxH = 22;
-        const flipLeft = p.x + boxW + 20 > width;
-        const bx = flipLeft ? p.x - boxW - 14 : p.x + 14;
-        const by = Math.max(10, Math.min(height - boxH - 10, p.y - 11));
-
-        ctx.fillStyle = "rgba(18, 21, 27, 0.92)";
-        ctx.strokeStyle = "rgba(110, 168, 254, 0.55)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.rect(bx, by, boxW, boxH);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#e6e8ec";
-        ctx.fillText(tag, bx + 7, by + 15);
-      }
-
-      ctx.restore();
-    }
-
+    // Drawing
     function draw() {
+      applyProjection();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
+
       const cx = width / 2;
       const cy = height / 2;
-      const baseRadius = Math.min(width, height) * 0.42;
-      const radius = baseRadius * zoom;
+      const r = projection.scale();
 
-      // Subtle atmospheric halo
-      const halo = ctx.createRadialGradient(cx, cy, radius * 0.78, cx, cy, radius * 1.18);
-      halo.addColorStop(0, "rgba(110, 168, 254, 0.06)");
-      halo.addColorStop(0.7, "rgba(110, 168, 254, 0.03)");
-      halo.addColorStop(1, "rgba(110, 168, 254, 0)");
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius * 1.18, 0, TWO_PI);
+      const halo = ctx.createRadialGradient(cx, cy, r * 0.9, cx, cy, r * 1.16);
+      halo.addColorStop(0, COLORS.halo);
+      halo.addColorStop(1, "rgba(57, 255, 136, 0)");
       ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 1.16, 0, Math.PI * 2);
       ctx.fill();
 
-      // Sphere body shading
-      const sphereGrad = ctx.createRadialGradient(
-        cx - radius * 0.32,
-        cy - radius * 0.32,
-        radius * 0.12,
-        cx,
-        cy,
-        radius
-      );
-      sphereGrad.addColorStop(0, "#20242d");
-      sphereGrad.addColorStop(0.65, "#15181e");
-      sphereGrad.addColorStop(1, "#0d0f13");
-
+      const body = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
+      body.addColorStop(0, COLORS.sphereTop);
+      body.addColorStop(1, COLORS.sphereBottom);
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, TWO_PI);
-      ctx.fillStyle = sphereGrad;
+      path(sphere);
+      ctx.fillStyle = body;
       ctx.fill();
 
-      drawGraticule(radius, cx, cy);
-      drawLandmasses(radius, cx, cy);
-      drawReferenceHubs(radius, cx, cy);
-      drawTrackingArc(radius, cx, cy);
-      drawTargetReticle(radius, cx, cy);
-
-      // Outer precision rim ring
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, TWO_PI);
-      ctx.strokeStyle = activeTarget ? "rgba(110, 168, 254, 0.48)" : "rgba(120, 130, 150, 0.35)";
-      ctx.lineWidth = 1.25;
+      path(graticule);
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = COLORS.graticule;
       ctx.stroke();
 
-      // Subtle outer compass tick ring
-      ctx.save();
-      ctx.strokeStyle = "rgba(140, 150, 170, 0.16)";
-      ctx.lineWidth = 1;
-      for (let i = 0; i < 36; i++) {
-        const angle = (i * 10) * DEG;
-        const inner = radius + 5;
-        const outer = i % 3 === 0 ? radius + 11 : radius + 8;
+      ctx.beginPath();
+      path(equator);
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = COLORS.equator;
+      ctx.stroke();
+
+      if (dataState === "ready") {
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
-        ctx.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
+        countries.forEach((c) => path(c));
+        ctx.fillStyle = COLORS.land;
+        ctx.fill();
+
+        if (targetCountry) {
+          ctx.beginPath();
+          path(targetCountry);
+          ctx.fillStyle = COLORS.landTarget;
+          ctx.fill();
+        }
+        if (hovered && hovered !== targetCountry) {
+          ctx.beginPath();
+          path(hovered);
+          ctx.fillStyle = COLORS.landHover;
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        path(borders);
+        ctx.lineWidth = 0.55;
+        ctx.strokeStyle = COLORS.border;
+        ctx.stroke();
+
+        ctx.beginPath();
+        path(land);
+        ctx.lineWidth = 0.9;
+        ctx.strokeStyle = COLORS.coast;
+        ctx.stroke();
+
+        if (hovered) {
+          ctx.beginPath();
+          path(hovered);
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = COLORS.accentSoft;
+          ctx.stroke();
+        }
+      }
+
+      drawHistory();
+      drawArc();
+      drawOrigin();
+      drawTarget();
+
+      ctx.beginPath();
+      path(sphere);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = COLORS.rim;
+      ctx.stroke();
+
+      drawTicks(cx, cy, r);
+    }
+
+    function isFront(lon, lat) {
+      const center = projection.invert([width / 2, height / 2]);
+      if (!center) return false;
+      return lib.geoDistance([lon, lat], center) < Math.PI / 2 - 0.02;
+    }
+
+    function drawTicks(cx, cy, r) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(138, 154, 146, 0.18)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 72; i++) {
+        const a = (i * 5 * Math.PI) / 180;
+        const inner = r + 6;
+        const outer = r + (i % 6 === 0 ? 13 : 9);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
         ctx.stroke();
       }
       ctx.restore();
     }
 
-    function step() {
-      if (targetRotLon !== null && targetRotLat !== null) {
-        const dLon = normalizeAngle(targetRotLon - rotLon);
-        const dLat = targetRotLat - rotLat;
-        rotLon = normalizeAngle(rotLon + dLon * 0.1);
-        rotLat = Math.max(-1.25, Math.min(1.25, rotLat + dLat * 0.1));
-        if (Math.abs(dLon) < 0.004 && Math.abs(dLat) < 0.004) {
-          rotLon = targetRotLon;
-          rotLat = targetRotLat;
-          targetRotLon = null;
-          targetRotLat = null;
-        }
-      } else if (!isPaused && !isDragging) {
-        rotLon = normalizeAngle(rotLon + 0.0026);
+    function drawDot(lon, lat, radius, fill) {
+      if (!isFront(lon, lat)) return null;
+      const p = projection([lon, lat]);
+      if (!p) return null;
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], radius, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      return p;
+    }
+
+    function drawHistory() {
+      history.forEach((h) => {
+        if (target && h.lat === target.lat && h.lon === target.lon) return;
+        drawDot(h.lon, h.lat, 2.6, COLORS.history);
+      });
+    }
+
+    function drawOrigin() {
+      if (!origin || !target) return;
+      const p = drawDot(origin.lon, origin.lat, 3.2, COLORS.origin);
+      if (p) drawLabel(p, origin.label, COLORS.origin);
+    }
+
+    function drawArc() {
+      if (!arc) return;
+      const n = arc.length;
+      const upto = Math.max(2, Math.round(n * clamp(arcProgress, 0, 1)));
+      ctx.save();
+      ctx.beginPath();
+      path({ type: "LineString", coordinates: arc.slice(0, upto) });
+      ctx.setLineDash([5, 4]);
+      ctx.lineDashOffset = -pulse * 18;
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = COLORS.accentSoft;
+      ctx.stroke();
+      ctx.restore();
+
+      if (arcProgress >= 1) {
+        const idx = Math.floor(((pulse * 0.5) % 1) * (n - 1));
+        const pt = arc[idx];
+        if (pt) drawDot(pt[0], pt[1], 2.8, COLORS.text);
+      }
+    }
+
+    function drawTarget() {
+      if (!target) return;
+      if (!isFront(target.lon, target.lat)) return;
+      const p = projection([target.lon, target.lat]);
+      if (!p) return;
+      const t = pulse % 1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 6 + t * 20, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(57, 255, 136, " + (0.7 * (1 - t)).toFixed(3) + ")";
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      ctx.strokeStyle = COLORS.accent;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      [[-14, 0, -7, 0], [7, 0, 14, 0], [0, -14, 0, -7], [0, 7, 0, 14]].forEach((s) => {
+        ctx.moveTo(p[0] + s[0], p[1] + s[1]);
+        ctx.lineTo(p[0] + s[2], p[1] + s[3]);
+      });
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 4, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.accent;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = COLORS.sphereBottom;
+      ctx.stroke();
+      ctx.restore();
+
+      if (target.label) drawLabel(p, target.label, COLORS.accent);
+    }
+
+    function drawLabel(p, text, edge) {
+      const tag = String(text).slice(0, 28).toUpperCase();
+      ctx.save();
+      ctx.font = "500 11px 'JetBrains Mono', ui-monospace, monospace";
+      const w = ctx.measureText(tag).width + 14;
+      const h = 22;
+      const left = p[0] + w + 22 > width;
+      const x = left ? p[0] - w - 16 : p[0] + 16;
+      const y = clamp(p[1] - h / 2, 6, height - h - 6);
+      ctx.fillStyle = COLORS.labelBg;
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = 1;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      ctx.fillStyle = COLORS.text;
+      ctx.fillText(tag, x + 7, y + 15);
+      ctx.restore();
+    }
+
+    // Animation loop: runs only while something moves, otherwise idles.
+    function needsFrames() {
+      if (!visible || document.hidden) return false;
+      if (fly || inertia || drag || pinch) return true;
+      // Idle spin waits out the post interaction delay inside tick, so keep ticking.
+      return !paused;
+    }
+
+    function tick(now) {
+      frame = null;
+      let changed = false;
+
+      if (fly) {
+        const t = clamp((now - fly.start) / FLY_MS, 0, 1);
+        const k = easeInOut(t);
+        const lonDelta = wrapLon(fly.to[0] - fly.from[0]);
+        rotation = [fly.from[0] + lonDelta * k, fly.from[1] + (fly.to[1] - fly.from[1]) * k, 0];
+        zoom = fly.fromZoom + (fly.toZoom - fly.fromZoom) * k;
+        if (t >= 1) fly = null;
+        changed = true;
+      } else if (inertia) {
+        rotation = [rotation[0] + inertia.vx, clamp(rotation[1] + inertia.vy, -89, 89), 0];
+        inertia.vx *= 0.92;
+        inertia.vy *= 0.92;
+        if (Math.abs(inertia.vx) < 0.02 && Math.abs(inertia.vy) < 0.02) inertia = null;
+        changed = true;
+      } else if (!paused && !target && !drag && !pinch && Date.now() - lastInteraction > 2500) {
+        rotation = [rotation[0] + IDLE_SPIN, rotation[1], 0];
+        changed = true;
       }
 
-      if (!isPaused) {
-        pulsePhase = (pulsePhase + 0.015) % 1000;
-        if (activeArc.length && arcProgress < 1) {
-          arcProgress = Math.min(1, arcProgress + 0.04);
-        }
-      } else if (activeArc.length) {
-        arcProgress = 1;
+      if (!paused && (target || arc)) {
+        pulse = (pulse + 0.012) % 1000;
+        if (arc && arcProgress < 1) arcProgress = Math.min(1, arcProgress + 0.03);
+        changed = true;
       }
 
-      draw();
-      animFrame = window.requestAnimationFrame(step);
+      if (changed) draw();
+      if (needsFrames()) frame = window.requestAnimationFrame(tick);
+    }
+
+    function requestDraw() {
+      if (frame) return;
+      frame = window.requestAnimationFrame((now) => {
+        frame = null;
+        draw();
+        if (needsFrames()) frame = window.requestAnimationFrame(tick);
+      });
+    }
+
+    function kick() {
+      if (!frame && needsFrames()) frame = window.requestAnimationFrame(tick);
+    }
+
+    function flyTo(lon, lat, toZoom) {
+      inertia = null;
+      fly = {
+        start: performance.now(),
+        from: rotation.slice(0, 2),
+        to: [-lon, clamp(-lat, -80, 80)],
+        fromZoom: zoom,
+        toZoom: clamp(toZoom === undefined ? zoom : toZoom, MIN_ZOOM, MAX_ZOOM)
+      };
+      if (reducedMotion) {
+        rotation = [fly.to[0], fly.to[1], 0];
+        zoom = fly.toZoom;
+        fly = null;
+        requestDraw();
+        return;
+      }
+      kick();
+    }
+
+    function setZoom(next) {
+      zoom = clamp(next, MIN_ZOOM, MAX_ZOOM);
+      lastInteraction = Date.now();
+      requestDraw();
+      emitView();
+    }
+
+    // Pointer, wheel and keyboard interaction
+    function localPoint(event) {
+      const rect = canvas.getBoundingClientRect();
+      return [event.clientX - rect.left, event.clientY - rect.top];
+    }
+
+    function onSphere(pt) {
+      const dx = pt[0] - width / 2;
+      const dy = pt[1] - height / 2;
+      return Math.hypot(dx, dy) <= projection.scale();
+    }
+
+    function updateHover(pt) {
+      applyProjection();
+      const lonLat = onSphere(pt) ? projection.invert(pt) : null;
+      pointerLonLat = lonLat;
+      const next = lonLat && dataState === "ready" ? countryAt(lonLat) : null;
+      if (next !== hovered) {
+        hovered = next;
+        requestDraw();
+      }
+      canvas.style.cursor = drag ? "grabbing" : (lonLat ? "grab" : "default");
+      emitPointer();
+    }
+
+    function emitPointer() {
+      if (typeof opts.onPointer !== "function") return;
+      opts.onPointer(pointerLonLat
+        ? { lat: pointerLonLat[1], lon: pointerLonLat[0], country: hovered ? hovered.properties.name : "Open water" }
+        : null);
+    }
+
+    function emitView() {
+      if (typeof opts.onView === "function") opts.onView({ zoom });
     }
 
     function onPointerDown(event) {
-      isDragging = true;
-      targetRotLon = null;
-      targetRotLat = null;
-      dragX = event.clientX;
-      dragY = event.clientY;
       canvas.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, localPoint(event));
+      lastInteraction = Date.now();
+      fly = null;
+      inertia = null;
+      if (pointers.size === 1) {
+        const pt = localPoint(event);
+        drag = { last: pt, vx: 0, vy: 0, t: performance.now() };
+        downAt = { pt, time: performance.now() };
+      } else if (pointers.size === 2) {
+        drag = null;
+        const [a, b] = Array.from(pointers.values());
+        pinch = { dist: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom };
+      }
       canvas.style.cursor = "grabbing";
     }
 
     function onPointerMove(event) {
-      if (!isDragging) return;
-      const dx = event.clientX - dragX;
-      const dy = event.clientY - dragY;
-      dragX = event.clientX;
-      dragY = event.clientY;
-      rotLon = normalizeAngle(rotLon - dx * 0.0065);
-      rotLat = Math.max(-1.25, Math.min(1.25, rotLat + dy * 0.0065));
-      draw();
+      const pt = localPoint(event);
+      if (!pointers.has(event.pointerId)) {
+        if (event.pointerType === "mouse") updateHover(pt);
+        return;
+      }
+      pointers.set(event.pointerId, pt);
+      lastInteraction = Date.now();
+
+      if (pinch && pointers.size >= 2) {
+        const [a, b] = Array.from(pointers.values());
+        const dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch.dist > 0) setZoom(pinch.zoom * (dist / pinch.dist));
+        return;
+      }
+      if (!drag) return;
+
+      const dx = pt[0] - drag.last[0];
+      const dy = pt[1] - drag.last[1];
+      const degPerPx = 180 / (Math.PI * projection.scale());
+      const vx = dx * degPerPx;
+      const vy = -dy * degPerPx;
+      rotation = [rotation[0] + vx, clamp(rotation[1] + vy, -89, 89), 0];
+      drag.vx = vx;
+      drag.vy = vy;
+      drag.last = pt;
+      drag.t = performance.now();
+      requestDraw();
+      if (event.pointerType === "mouse") updateHover(pt);
     }
 
     function onPointerUp(event) {
-      if (!isDragging) return;
-      isDragging = false;
-      try {
-        canvas.releasePointerCapture(event.pointerId);
-      } catch (_err) {
-        // Ignore release errors when pointer leaves viewport
+      const pt = localPoint(event);
+      try { canvas.releasePointerCapture(event.pointerId); } catch (_e) { /* pointer already released */ }
+      pointers.delete(event.pointerId);
+
+      if (pinch && pointers.size < 2) {
+        pinch = null;
+        if (pointers.size === 1) {
+          const remaining = Array.from(pointers.values())[0];
+          drag = { last: remaining, vx: 0, vy: 0, t: performance.now() };
+        }
+        return;
+      }
+
+      if (drag) {
+        const moved = downAt ? Math.hypot(pt[0] - downAt.pt[0], pt[1] - downAt.pt[1]) : 99;
+        const quick = downAt ? performance.now() - downAt.time < 300 : false;
+        const fresh = performance.now() - drag.t < 60;
+        if (moved < 5 && quick) {
+          handleTap(pt, event.pointerType);
+        } else if (fresh && !reducedMotion && (Math.abs(drag.vx) > 0.05 || Math.abs(drag.vy) > 0.05)) {
+          inertia = { vx: drag.vx, vy: drag.vy };
+        }
+        drag = null;
+        downAt = null;
+        kick();
       }
       canvas.style.cursor = "grab";
     }
 
+    let lastTap = 0;
+    function handleTap(pt, pointerType) {
+      applyProjection();
+      const now = performance.now();
+      const isDouble = now - lastTap < 320;
+      lastTap = now;
+      if (!onSphere(pt)) return;
+      const lonLat = projection.invert(pt);
+      if (!lonLat) return;
+      if (pointerType !== "mouse") {
+        pointerLonLat = lonLat;
+        hovered = dataState === "ready" ? countryAt(lonLat) : null;
+        emitPointer();
+      }
+      if (isDouble) {
+        flyTo(lonLat[0], lonLat[1], zoom * 1.8);
+      }
+      requestDraw();
+    }
+
+    function onWheel(event) {
+      if (!onSphere(localPoint(event)) && !event.ctrlKey) return;
+      event.preventDefault();
+      const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0018));
+      fly = null;
+      setZoom(zoom * factor);
+    }
+
+    function onLeave() {
+      if (drag) return;
+      pointerLonLat = null;
+      if (hovered) {
+        hovered = null;
+        requestDraw();
+      }
+      emitPointer();
+    }
+
+    function onKey(event) {
+      const step = 8 / zoom;
+      let handled = true;
+      fly = null;
+      inertia = null;
+      lastInteraction = Date.now();
+      switch (event.key) {
+        case "ArrowLeft": rotation = [rotation[0] + step, rotation[1], 0]; break;
+        case "ArrowRight": rotation = [rotation[0] - step, rotation[1], 0]; break;
+        case "ArrowUp": rotation = [rotation[0], clamp(rotation[1] - step, -89, 89), 0]; break;
+        case "ArrowDown": rotation = [rotation[0], clamp(rotation[1] + step, -89, 89), 0]; break;
+        case "+": case "=": setZoom(zoom * 1.25); break;
+        case "-": case "_": setZoom(zoom / 1.25); break;
+        case "0": api.resetView(); break;
+        default: handled = false;
+      }
+      if (handled) {
+        event.preventDefault();
+        requestDraw();
+      }
+    }
+
     canvas.style.cursor = "grab";
+    canvas.style.touchAction = "none";
+    if (!canvas.hasAttribute("tabindex")) canvas.tabIndex = 0;
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("pointerleave", onLeave);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    canvas.addEventListener("keydown", onKey);
 
-    const resizeObserver = typeof ResizeObserver !== "undefined"
-      ? new ResizeObserver(() => resize())
+    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
+    if (resizeObserver) resizeObserver.observe(canvas);
+    else window.addEventListener("resize", resize);
+
+    const io = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver((entries) => {
+        visible = entries.some((e) => e.isIntersecting);
+        kick();
+      })
       : null;
-    if (resizeObserver) {
-      resizeObserver.observe(canvas);
-    } else {
-      window.addEventListener("resize", resize);
-    }
+    if (io) io.observe(canvas);
+    const onVisibility = () => kick();
+    document.addEventListener("visibilitychange", onVisibility);
 
     resize();
-    animFrame = window.requestAnimationFrame(step);
 
-    return {
-      plotTarget(target) {
-        if (!target || typeof target.lat !== "number" || typeof target.lon !== "number") {
-          activeTarget = null;
-          activeArc = [];
-          draw();
+    const api = {
+      plotTarget(next) {
+        if (!next || !Number.isFinite(next.lat) || !Number.isFinite(next.lon)) {
+          api.clearTarget();
           return;
         }
-        const prev = activeTarget ? { lat: activeTarget.lat, lon: activeTarget.lon } : originNode;
-        activeTarget = {
-          lat: target.lat,
-          lon: target.lon,
-          label: target.label || ""
-        };
-        if (Math.abs(prev.lat - target.lat) > 0.5 || Math.abs(prev.lon - target.lon) > 0.5) {
-          activeArc = interpolateArc(prev, activeTarget, 48);
-          arcProgress = isPaused ? 1 : 0.05;
+        const from = target ? { lat: target.lat, lon: target.lon } : origin;
+        target = { lat: next.lat, lon: next.lon, label: next.label || "" };
+        targetCountry = dataState === "ready" ? countryAt([target.lon, target.lat]) : null;
+        if (from && lib.geoDistance([from.lon, from.lat], [target.lon, target.lat]) > 0.01) {
+          const interp = lib.geoInterpolate([from.lon, from.lat], [target.lon, target.lat]);
+          arc = [];
+          for (let i = 0; i <= 64; i++) arc.push(interp(i / 64));
+          arcProgress = paused ? 1 : 0;
         } else {
-          activeArc = [];
+          arc = null;
         }
-        if (!trackedHistory.some((item) => item.lat === target.lat && item.lon === target.lon)) {
-          trackedHistory.push({ lat: target.lat, lon: target.lon });
-          if (trackedHistory.length > 8) trackedHistory.shift();
+        if (!history.some((h) => h.lat === target.lat && h.lon === target.lon)) {
+          history.push({ lat: target.lat, lon: target.lon });
+          if (history.length > 8) history.shift();
         }
-        targetRotLon = normalizeAngle(target.lon * DEG);
-        targetRotLat = Math.max(-1.15, Math.min(1.15, target.lat * DEG));
-        draw();
+        flyTo(target.lon, target.lat, Math.max(zoom, 1.35));
       },
       clearTarget() {
-        activeTarget = null;
-        activeArc = [];
-        draw();
+        target = null;
+        targetCountry = null;
+        arc = null;
+        requestDraw();
+        kick();
       },
       togglePause() {
-        isPaused = !isPaused;
-        return isPaused;
+        paused = !paused;
+        if (paused && arc) arcProgress = 1;
+        lastInteraction = 0;
+        kick();
+        requestDraw();
+        return paused;
       },
       isPaused() {
-        return isPaused;
+        return paused;
       },
       zoomIn() {
-        zoom = Math.min(1.45, Number((zoom + 0.15).toFixed(2)));
-        draw();
+        setZoom(zoom * 1.35);
       },
       zoomOut() {
-        zoom = Math.max(0.8, Number((zoom - 0.15).toFixed(2)));
-        draw();
+        setZoom(zoom / 1.35);
       },
       resetView() {
-        zoom = 1.0;
-        if (activeTarget) {
-          targetRotLon = normalizeAngle(activeTarget.lon * DEG);
-          targetRotLat = Math.max(-1.15, Math.min(1.15, activeTarget.lat * DEG));
-        } else {
-          targetRotLon = 10 * DEG;
-          targetRotLat = 16 * DEG;
-        }
-        draw();
+        if (target) flyTo(target.lon, target.lat, 1.35);
+        else flyTo(12, 18, 1);
+        emitView();
       },
       destroy() {
-        if (animFrame) window.cancelAnimationFrame(animFrame);
+        if (frame) window.cancelAnimationFrame(frame);
         if (resizeObserver) resizeObserver.disconnect();
+        if (io) io.disconnect();
+        document.removeEventListener("visibilitychange", onVisibility);
         canvas.removeEventListener("pointerdown", onPointerDown);
         canvas.removeEventListener("pointermove", onPointerMove);
         canvas.removeEventListener("pointerup", onPointerUp);
         canvas.removeEventListener("pointercancel", onPointerUp);
+        canvas.removeEventListener("pointerleave", onLeave);
+        canvas.removeEventListener("wheel", onWheel);
+        canvas.removeEventListener("keydown", onKey);
       }
+    };
+    return api;
+  }
+
+  function createFallback() {
+    const noop = () => {};
+    return {
+      plotTarget: noop,
+      clearTarget: noop,
+      togglePause: () => true,
+      isPaused: () => true,
+      zoomIn: noop,
+      zoomOut: noop,
+      resetView: noop,
+      destroy: noop
     };
   }
 

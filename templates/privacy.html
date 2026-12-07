@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f1115">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0f0d">
   <title>Privacy Policy | NetRecon</title>
-  <meta name="description" content="How NetRecon handles scan targets, network metadata, rate limits, and third-party infrastructure providers.">
+  <meta name="description" content="How NetRecon handles scan targets, network metadata, rate limits, and the infrastructure providers involved in a scan.">
   <link rel="canonical" href="https://netrecon.vercel.app/privacy">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
@@ -14,75 +14,88 @@
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="/" aria-label="NetRecon home">
-        <span class="brand-symbol" aria-hidden="true">
+        <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="12.5"></circle><path d="M5.5 18h25M18 5.5a19 19 0 0 1 0 25M18 5.5a19 19 0 0 0 0 25"></path><circle cx="18" cy="18" r="3"></circle></svg>
         </span>
-        <span class="brand-name">NetRecon<span class="brand-version">v{{ version }}</span></span>
+        <span class="brand-name">NETRECON</span>
+        <span class="brand-version">v{{ version }}</span>
       </a>
       <div class="topbar-right">
         <nav class="top-links" aria-label="Main navigation">
           <a href="/">Workbench</a>
           <a href="https://github.com/JoeBuildsThings/NetRecon" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="/privacy">Privacy</a>
         </nav>
       </div>
     </header>
+    <main class="doc-shell" id="policyMain">
+      <div class="doc-layout">
+        <nav class="doc-toc" aria-label="Policy sections">
+          <p>Contents</p>
+          <ol>
+            <li><a href="#processing">Data processed</a></li>
+            <li><a href="#providers">External services</a></li>
+            <li><a href="#retention">Storage and cookies</a></li>
+            <li><a href="#rights">Your rights</a></li>
+            <li><a href="#security">Security</a></li>
+            <li><a href="#contact">Contact</a></li>
+          </ol>
+        </nav>
 
-    <main class="main-content policy-main" id="policyMain">
-      <section class="panel policy-hero">
-        <div class="hero-copy">
-          <h1>Clear about<br><span>what leaves the browser.</span></h1>
-          <p class="hero-description">This policy explains the network data NetRecon processes to run a scan, the external infrastructure providers involved, and what is retained.</p>
-          <p class="policy-meta">Effective November 19, 2026</p>
-        </div>
-      </section>
+        <article class="doc-body">
+          <h1>Privacy</h1>
+          <p class="doc-meta">Effective November 19, 2026</p>
+          <p class="doc-lead">What NetRecon processes to run a scan, which providers are involved, and what is kept.</p>
 
-      <div class="policy-layout">
-        <section class="panel policy-section">
-          <p class="section-kicker">Processing</p>
-          <h2>Data processed during a scan</h2>
-          <p>When a visitor submits a target, NetRecon processes the entered target, its resolved public IP address or addresses, and the requester IP address for rate limiting. These are used strictly to execute DNS, TLS, HTTP header, IP geolocation, and operator-scoped TCP checks.</p>
-          <p>Do not submit credentials, private endpoints, or targets you are not authorized to assess. The server blocks private, loopback, link-local, CGNAT, reserved, and internal hostnames and rejects embedded URL credentials.</p>
-        </section>
+          <section id="processing">
+            <h2>Data processed during a scan</h2>
+            <p>When you submit a target, NetRecon processes the entered target, its resolved public IP address or addresses, and your IP address for rate limiting. These are used only to run DNS, TLS, HTTP header, IP geolocation, and operator scoped TCP checks.</p>
+            <p>Do not submit credentials, private endpoints, or targets you are not authorized to assess. The server blocks private, loopback, link local, CGNAT, reserved, and internal hostnames and rejects embedded URL credentials.</p>
+          </section>
 
-        <section class="panel policy-section">
-          <p class="section-kicker">Service providers</p>
-          <h2>External services</h2>
-          <p>NetRecon renders its 3D tracking globe locally in the browser using HTML5 Canvas with zero third-party map tiles, CDN scripts, or external web fonts. Server-side scans may involve these providers:</p>
-          <ul class="policy-list">
-            <li><strong>Vercel:</strong> hosts the application and may process standard HTTP request metadata, including visitor IP address, user agent, and operational logs.</li>
-            <li><strong>ipwho.is and ipapi.co:</strong> receive the scanned target resolved public IP address for approximate geolocation, ASN, and network-owner lookups. Visitor IP addresses are not submitted to geolocation providers.</li>
-            <li><strong>Cloudflare Public DNS and Google Public DNS:</strong> receive DNS queries required to resolve target records and reverse PTR lookups.</li>
-            <li><strong>Upstash Redis:</strong> optional shared rate-limit counter storing window-bucketed requester IP counters when configured by the operator.</li>
-          </ul>
-          <p>Each provider processes data under its own terms and privacy policy.</p>
-        </section>
+          <section id="providers">
+            <h2>External services</h2>
+            <p>The interactive globe is drawn in your browser on an HTML5 Canvas using Natural Earth country outlines and a projection library that are both served from NetRecon itself. No map tiles, CDN scripts, or external web fonts are requested. Server side scans may involve these providers:</p>
+            <ul>
+              <li><strong>Vercel:</strong> hosts the application and may process standard HTTP request metadata, including visitor IP address, user agent, and operational logs.</li>
+              <li><strong>ipwho.is and ipapi.co:</strong> receive the scanned target's resolved public IP address for approximate geolocation, ASN, and network owner lookups. Visitor IP addresses are not sent to geolocation providers.</li>
+              <li><strong>Cloudflare Public DNS and Google Public DNS:</strong> receive the DNS queries needed to resolve target records and reverse PTR lookups.</li>
+              <li><strong>Upstash Redis:</strong> optional shared rate limit counter storing window bucketed requester IP counters when the operator configures it.</li>
+            </ul>
+            <p>Each provider processes data under its own terms and privacy policy.</p>
+          </section>
 
-        <section class="panel policy-section">
-          <p class="section-kicker">Retention and local storage</p>
-          <h2>Storage, cookies, and deletion</h2>
-          <p>NetRecon sets no tracking cookies and maintains no persistent database of scan reports. Recent target names are saved only in browser localStorage so you can re-run queries quickly; clearing browser site data deletes them immediately.</p>
-          <p>In-memory geolocation caches expire after 15 minutes. Rate-limit counters expire after their 60-second window. NetRecon is a technical security utility not directed at children under 13.</p>
-        </section>
+          <section id="retention">
+            <h2>Storage, cookies, and deletion</h2>
+            <p>NetRecon sets no cookies, runs no analytics, and keeps no database of scan reports. Recent target names are saved only in your browser's localStorage so you can run them again quickly; clearing site data deletes them immediately.</p>
+            <p>In memory geolocation caches expire after 15 minutes. Rate limit counters expire after their 60 second window. NetRecon is a technical security utility and is not directed at children under 13.</p>
+          </section>
 
-        <section class="panel policy-section">
-          <p class="section-kicker">Security controls</p>
-          <h2>Protective architecture</h2>
-          <ul class="policy-list">
-            <li>Pinned-socket HTTPS and HTTP probing with strict public IP validation prevents DNS rebinding and SSRF redirects.</li>
-            <li>Active TCP probing runs only when the target matches the server-side NETRECON_ACTIVE_SCAN_ALLOWLIST configuration.</li>
-            <li>Strict self-only Content-Security-Policy blocks third-party scripts, frames, and external tile calls.</li>
-          </ul>
-        </section>
+          <section id="rights">
+            <h2>Your rights</h2>
+            <p>Because scan results are not stored server side, there is no account or report history to access, correct, export, or delete. Local recent targets are under your control in your browser. For questions about request logs held by the hosting provider, use the contact route below.</p>
+          </section>
 
-        <section class="panel policy-section">
-          <p class="section-kicker">Contact</p>
-          <h2>Questions and rights</h2>
-          <p>For privacy inquiries or security disclosures, open an issue in the <a href="https://github.com/JoeBuildsThings/NetRecon/issues" target="_blank" rel="noopener noreferrer">NetRecon GitHub repository</a>.</p>
-        </section>
+          <section id="security">
+            <h2>Protective architecture</h2>
+            <ul>
+              <li>Pinned socket HTTPS and HTTP probing with strict public IP validation prevents DNS rebinding and SSRF redirects.</li>
+              <li>Active TCP probing runs only when the target matches the server side <code>NETRECON_ACTIVE_SCAN_ALLOWLIST</code> configuration.</li>
+              <li>A strict self only Content Security Policy blocks third party scripts, frames, and external tile calls.</li>
+            </ul>
+          </section>
+
+          <section id="contact">
+            <h2>Contact</h2>
+            <p>For privacy questions or security disclosures, open an issue in the <a href="https://github.com/JoeBuildsThings/NetRecon/issues" target="_blank" rel="noopener noreferrer">NetRecon GitHub repository</a>.</p>
+          </section>
+        </article>
       </div>
     </main>
-
-    <footer class="footer"><span>NetRecon v{{ version }}</span><span><a href="/">Workbench</a><a href="/privacy">Privacy</a></span></footer>
+    <footer class="statusbar">
+      <span class="status-cell"><b>NETRECON</b><span>v{{ version }}</span></span>
+      <span class="status-links"><a href="/">Workbench</a><a href="https://github.com/JoeBuildsThings/NetRecon" target="_blank" rel="noopener noreferrer">GitHub</a><a href="/privacy">Privacy</a></span>
+    </footer>
   </div>
 </body>
 </html>

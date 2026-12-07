@@ -39,7 +39,7 @@
 
 NetRecon consolidates passive external reconnaissance and operator-scoped active probing into a lightweight web console engineered for predictable security boundaries. Every public domain, URL, or IP target is validated and pinned to a globally routable IP before any outbound probe runs.
 
-The frontend renders a zero-dependency 3D orthographic tracking globe on HTML5 Canvas with bundled vector coastlines, coordinate graticules, animated trajectory arcs, and interactive orbit controls. No third-party CDN scripts, external map tiles, or remote web fonts leave the browser.
+The frontend renders an interactive 3D orthographic globe on HTML5 Canvas using Natural Earth 1:110m country borders (world-atlas) and a locally bundled d3-geo projection, with great circle trajectory arcs, country hover readouts, drag with inertia, wheel and pinch zoom, and keyboard control. Every script, dataset, and font (JetBrains Mono, IBM Plex Sans) is served from NetRecon itself: no third-party CDN scripts, external map tiles, or remote web fonts.
 
 ---
 
@@ -79,7 +79,7 @@ flowchart LR
 
 | Module | Telemetry & Signals |
 | :--- | :--- |
-| **3D Geo Tracking** | Local HTML5 Canvas orthographic globe with vector coastlines, drag orbit, zoom, pause/reduced motion support, animated arc tracking, ASN, organization, ISP, timezone, and source timestamp. |
+| **3D Geo Tracking** | Local HTML5 Canvas orthographic globe with Natural Earth country borders, hover country and coordinate readout, drag with inertia, wheel and pinch zoom, double tap zoom, keyboard rotation, pause and reduced motion support, great circle arc from the probe origin, ASN, organization, ISP, timezone, and source timestamp. |
 | **Web & TLS Posture** | Pinned-socket HTTPS/HTTP probing (including direct public IPv4/IPv6 targets), TLS protocol and cipher suite, CA issuer, certificate expiry countdown, SAN count, weighted 0 to 100 security header grading (`A+` to `F`), server header disclosures, and single-hop redirect SSRF inspection. |
 | **DNS & Mail Posture** | Concurrent `A`, `AAAA`, `CNAME`, `MX`, `NS`, `TXT`, `_dmarc`, and reverse `PTR` resolution with DNS/mail provider fingerprinting plus SPF (`-all`, `~all`, `?all`, `+all`) and DMARC enforcement evaluation. |
 | **Scoped TCP Exposure** | Concurrent probing across 22 high-signal TCP ports with connection latency, sanitized service banners, risk tiering, and CDN/edge network attribution. |
@@ -216,6 +216,9 @@ NetRecon/
 │   ├── api.js
 │   ├── app.js
 │   ├── globe.js
+│   ├── data/countries-110m.json
+│   ├── fonts/
+│   ├── vendor/geo.lib.js
 │   ├── render.js
 │   └── styles.css
 ├── templates/

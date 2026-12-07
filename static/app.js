@@ -28,10 +28,54 @@
     if (!runState) return;
     runState.dataset.state = state;
     const labels = { idle: "Standby", scanning: "Scanning", completed: "Complete", error: "Failed" };
-    const codes = { idle: "NR / 00", scanning: "NR / 01", completed: "NR / 02", error: "NR / ERR" };
+    const codes = { idle: "NR 00", scanning: "NR 01", completed: "NR 02", error: "NR ERR" };
     setText($("#statusLabel"), labels[state] || "Standby");
     setText($("#statusDetail"), detail || "Ready for target input");
-    setText($("#statusCode"), codes[state] || "NR / 00");
+    setText($("#statusCode"), codes[state] || "NR 00");
+  }
+
+  const MODULES = ["geo", "web", "dns", "ports"];
+  const MODULE_LABELS = { ready: "READY", running: "RUNNING", done: "DONE", partial: "TIMEOUT", skipped: "PASSIVE", failed: "FAILED" };
+
+  function setModule(name, state) {
+    const el = document.querySelector('.module[data-module="' + name + '"]');
+    if (!el) return;
+    el.dataset.state = state;
+    setText(el.querySelector(".module-state"), MODULE_LABELS[state] || "READY");
+  }
+
+  function setAllModules(state) {
+    MODULES.forEach((name) => setModule(name, state));
+  }
+
+  function applyModuleResults(data) {
+    const failed = Array.isArray(data.partial_errors) ? data.partial_errors : [];
+    const portStatus = data.ports && data.ports.status;
+    let done = 0;
+    MODULES.forEach((name) => {
+      if (name === "ports" && (portStatus === "scope_required" || portStatus === "disabled")) {
+        setModule(name, "skipped");
+        done += 1;
+      } else if (failed.includes(name)) {
+        setModule(name, "partial");
+      } else {
+        setModule(name, "done");
+        done += 1;
+      }
+    });
+    setText($("#sbModules"), done + "/" + MODULES.length);
+  }
+
+  function startClock() {
+    const clock = $("#sbClock");
+    if (!clock) return;
+    const tickClock = () => {
+      const now = new Date();
+      clock.textContent = now.toISOString().slice(11, 19);
+      clock.dateTime = now.toISOString();
+    };
+    tickClock();
+    window.setInterval(tickClock, 1000);
   }
 
   const API_LABELS = {
@@ -160,6 +204,9 @@
     window.NetReconRender.renderDns(data.dns);
     window.NetReconRender.renderPorts(data.ports);
     window.NetReconRender.renderGlobeTelemetry(data.geo || {}, data.scanned_at, globeInstance);
+    applyModuleResults(data);
+    const elapsed = Number(data.elapsed_ms);
+    setText($("#sbElapsed"), Number.isFinite(elapsed) ? (elapsed / 1000).toFixed(2) + "s" : "n/a");
 
     setText($("#rawBox"), JSON.stringify(data, null, 2));
     $("#copyReportBtn").disabled = false;
@@ -225,6 +272,9 @@
     clearError();
     scanInProgress = true;
     setStatus("scanning", "Resolving DNS, TLS, headers, and geolocation");
+    setAllModules("running");
+    setText($("#sbElapsed"), "running");
+    setText($("#sbModules"), "0/" + MODULES.length);
     scanButton.disabled = true;
     scanButton.setAttribute("aria-busy", "true");
     scanButtonText.textContent = "Scanning";
@@ -241,6 +291,8 @@
         ? "Rate limit reached"
         : (error && error.network ? "Engine unreachable" : "Scan failed");
       setStatus("error", label);
+      setAllModules("failed");
+      setText($("#sbElapsed"), "failed");
       showError(msg);
       if (error && error.network) markEngine(false);
       else if (error && typeof error.status === "number" && error.status > 0 && error.status !== 408) markEngine(true);
@@ -248,7 +300,7 @@
       scanInProgress = false;
       scanButton.disabled = false;
       scanButton.removeAttribute("aria-busy");
-      scanButtonText.textContent = "Run scan";
+      scanButtonText.textContent = "Run recon";
       workbench.setAttribute("aria-busy", "false");
     }
   }
@@ -335,7 +387,24 @@
   });
 
   if (globeCanvas && window.NetReconGlobe) {
-    globeInstance = window.NetReconGlobe.createGlobe(globeCanvas);
+    const hudCountry = $("#hudCountry");
+    const hudCoords = $("#hudCoords");
+    const hud = $("#globeHud");
+    globeInstance = window.NetReconGlobe.createGlobe(globeCanvas, {
+      onPointer(info) {
+        if (!hud) return;
+        hud.classList.toggle("is-live", Boolean(info));
+        if (!info) {
+          setText(hudCountry, "Drag to rotate");
+          setText(hudCoords, "Scroll or pinch to zoom");
+          return;
+        }
+        const ns = info.lat >= 0 ? "N" : "S";
+        const ew = info.lon >= 0 ? "E" : "W";
+        setText(hudCountry, info.country);
+        setText(hudCoords, Math.abs(info.lat).toFixed(2) + " " + ns + "  " + Math.abs(info.lon).toFixed(2) + " " + ew);
+      }
+    });
     const pauseBtn = $("#globePauseBtn");
     const zoomInBtn = $("#globeZoomInBtn");
     const zoomOutBtn = $("#globeZoomOutBtn");
@@ -357,4 +426,5 @@
 
   renderHistory();
   initHealth();
+  startClock();
 })();
