@@ -134,22 +134,62 @@ def privacy():
     return render_template("privacy.html", version=__version__)
 
 
+SITE_URL = "https://netrecon.vercel.app"
+SITE_LASTMOD = "2026-12-07"
+
+# Search and AI crawlers that are explicitly welcome to index the public pages.
+INDEXING_AGENTS = (
+    "Googlebot",
+    "Bingbot",
+    "DuckDuckBot",
+    "Applebot",
+    "GPTBot",
+    "OAI-SearchBot",
+    "ChatGPT-User",
+    "ClaudeBot",
+    "Claude-SearchBot",
+    "Claude-User",
+    "PerplexityBot",
+    "Perplexity-User",
+    "Google-Extended",
+    "Applebot-Extended",
+)
+
+
 @app.route("/robots.txt", methods=["GET"])
 def robots_txt():
-    body = "User-agent: *\nAllow: /\nSitemap: https://netrecon.vercel.app/sitemap.xml\n"
-    return Response(body, mimetype="text/plain")
+    lines = []
+    for agent in (*INDEXING_AGENTS, "*"):
+        lines += [f"User-agent: {agent}", "Allow: /", "Disallow: /api/", ""]
+    lines.append(f"Sitemap: {SITE_URL}/sitemap.xml")
+    return Response("\n".join(lines) + "\n", mimetype="text/plain")
 
 
 @app.route("/sitemap.xml", methods=["GET"])
 def sitemap_xml():
+    pages = (("/", "weekly", "1.0"), ("/privacy", "monthly", "0.5"), ("/llms.txt", "monthly", "0.3"))
+    urls = "".join(
+        f"<url><loc>{SITE_URL}{path}</loc><lastmod>{SITE_LASTMOD}</lastmod>"
+        f"<changefreq>{freq}</changefreq><priority>{prio}</priority></url>"
+        for path, freq, prio in pages
+    )
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        "<url><loc>https://netrecon.vercel.app/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>"
-        "<url><loc>https://netrecon.vercel.app/privacy</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>"
-        "</urlset>"
+        f"{urls}</urlset>"
     )
     return Response(xml, mimetype="application/xml")
+
+
+@app.route("/llms.txt", methods=["GET"])
+def llms_txt():
+    body = render_template("llms.txt", version=__version__, site=SITE_URL)
+    return Response(body, mimetype="text/plain")
+
+
+@app.route("/favicon.ico", methods=["GET"])
+def favicon():
+    return app.send_static_file("favicon.svg"), 200, {"Content-Type": "image/svg+xml"}
 
 
 @app.route("/api/health", methods=["GET"])

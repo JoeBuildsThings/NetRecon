@@ -325,3 +325,35 @@ def test_query_records_separates_absent_from_failed(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(dns_intel, "_make_resolver", lambda: _Resolver())
     assert dns_intel._query_records("example.com", "TXT") == expected
+
+
+def test_discovery_files_for_search_and_ai_crawlers() -> None:
+    client = app.test_client()
+
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200
+    text = robots.get_data(as_text=True)
+    for agent in ("Googlebot", "Bingbot", "GPTBot", "OAI-SearchBot", "ClaudeBot", "PerplexityBot"):
+        assert f"User-agent: {agent}" in text
+    assert "Disallow: /api/" in text
+    assert "Sitemap: https://netrecon.vercel.app/sitemap.xml" in text
+
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.status_code == 200
+    assert b"<lastmod>" in sitemap.data
+    assert b"https://netrecon.vercel.app/privacy" in sitemap.data
+
+    llms = client.get("/llms.txt")
+    assert llms.status_code == 200
+    assert llms.mimetype == "text/plain"
+    assert llms.get_data(as_text=True).startswith("# NetRecon")
+
+    assert client.get("/favicon.ico").status_code == 200
+
+
+def test_home_page_has_single_h1_and_social_metadata() -> None:
+    html = app.test_client().get("/").get_data(as_text=True)
+    assert html.count("<h1") == 1
+    assert "attack surface" in html.split("<h1", 1)[1].split("</h1>", 1)[0]
+    for tag in ('property="og:image"', 'name="twitter:card"', 'rel="canonical"', "application/ld+json"):
+        assert tag in html

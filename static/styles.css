@@ -367,6 +367,17 @@ h1, h2, h3, h4, p { margin: 0; }
 }
 .recent-chip:hover { color: var(--accent); border-color: var(--accent-line); }
 
+.deck-title {
+  max-width: 920px;
+  width: 100%;
+  margin: 0 auto 4px;
+  font-size: clamp(18px, 2.4vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+}
+.deck-title span { color: var(--text-2); font-weight: 400; }
+
 /* Context bar and module strip */
 
 .context-bar {
@@ -378,7 +389,7 @@ h1, h2, h3, h4, p { margin: 0; }
   padding: 12px 0;
   border-top: 1px solid var(--line);
 }
-.context-bar h1 {
+.context-target {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -871,6 +882,21 @@ h1, h2, h3, h4, p { margin: 0; }
   white-space: pre;
 }
 
+/* About */
+
+.about-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.about-grid > div { padding: 14px var(--pad); border-left: 1px solid var(--line); min-width: 0; }
+.about-grid > div:first-child { border-left: 0; }
+.about-grid dt { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+.about-grid dd { margin: 0; color: var(--text-2); font-family: var(--sans); font-size: 13px; }
+.about-note { padding: 12px var(--pad); border-top: 1px solid var(--line); color: var(--text-3); font-family: var(--sans); font-size: 12px; }
+.about-note a { color: var(--accent); }
+.noscript-note { padding: 12px; border: 1px solid var(--amber); color: var(--amber); }
+
 /* Status bar */
 
 .statusbar {
@@ -978,6 +1004,9 @@ h1, h2, h3, h4, p { margin: 0; }
 }
 
 @media (max-width: 960px) {
+  .about-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .about-grid > div:nth-child(3) { border-left: 0; }
+  .about-grid > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .console-grid { grid-template-columns: 1fr; }
   .globe-module { position: static; }
   .globe-stage { aspect-ratio: 4 / 3; max-height: 62vh; }
@@ -1017,6 +1046,9 @@ h1, h2, h3, h4, p { margin: 0; }
 }
 
 @media (max-width: 380px) {
+  .about-grid { grid-template-columns: 1fr; }
+  .about-grid > div { border-left: 0 !important; border-top: 1px solid var(--line); }
+  .about-grid > div:first-child { border-top: 0; }
   .summary-grid { grid-template-columns: 1fr; }
   .summary-card { border-left: 0 !important; border-top: 1px solid var(--line); }
   .summary-card:first-child { border-top: 0; }

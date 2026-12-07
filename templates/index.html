@@ -11,21 +11,69 @@
   <meta property="og:title" content="NetRecon | External Attack Surface and 3D Geo Intelligence">
   <meta property="og:description" content="Inspect DNS posture, TLS certificates, HTTP security headers, scoped TCP ports, and live 3D geolocation telemetry for any public host.">
   <meta property="og:url" content="https://netrecon.vercel.app/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:site_name" content="NetRecon">
+  <meta property="og:image" content="https://netrecon.vercel.app/static/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="NetRecon workbench showing a security grade, findings and a 3D globe locked on the target">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="NetRecon | External Attack Surface and 3D Geo Intelligence">
-  <meta name="twitter:description" content="Recon workbench with SSRF defenses and a self hosted interactive 3D globe.">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='4' fill='%230a0f0d'/%3E%3Ccircle cx='20' cy='20' r='13' fill='none' stroke='%2339ff88' stroke-width='2'/%3E%3Cpath d='M7 20h26M20 7a16 16 0 0 1 0 26M20 7a16 16 0 0 0 0 26' fill='none' stroke='%2339ff88' stroke-width='1.2' opacity='.7'/%3E%3Ccircle cx='20' cy='20' r='3' fill='%2339ff88'/%3E%3C/svg%3E">
+  <meta name="twitter:description" content="Grade TLS, security headers, DNS and mail posture for any public host, with a live 3D globe.">
+  <meta name="twitter:image" content="https://netrecon.vercel.app/static/og.jpg">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="author" content="Adebiyi Joseph Ayomide">
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM summary">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="preload" href="/static/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/styles.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "NetRecon",
-    "applicationCategory": "SecurityApplication",
-    "operatingSystem": "Web",
-    "url": "https://netrecon.vercel.app/",
-    "description": "External attack surface reconnaissance workbench with DNS, TLS, HTTP security header grading, scoped TCP scanning, and an interactive 3D globe."
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://netrecon.vercel.app/#website",
+        "name": "NetRecon",
+        "url": "https://netrecon.vercel.app/",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://netrecon.vercel.app/#app",
+        "name": "NetRecon",
+        "url": "https://netrecon.vercel.app/",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "softwareVersion": "{{ version }}",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://opensource.org/licenses/MIT",
+        "codeRepository": "https://github.com/JoeBuildsThings/NetRecon",
+        "image": "https://netrecon.vercel.app/static/og.jpg",
+        "description": "External attack surface workbench that grades TLS and HTTP security headers, checks DNS, SPF and DMARC posture, runs scoped TCP exposure probes and plots the host on an interactive 3D globe.",
+        "featureList": [
+          "TLS protocol, cipher and certificate expiry",
+          "Weighted HTTP security header grade from A+ to F",
+          "DNS records with SPF and DMARC enforcement",
+          "Scoped TCP exposure across 22 ports",
+          "Approximate IP geolocation, ASN and ISP",
+          "Plain text brief and JSON export"
+        ],
+        "author": { "@id": "https://netrecon.vercel.app/#author" }
+      },
+      {
+        "@type": "Person",
+        "@id": "https://netrecon.vercel.app/#author",
+        "name": "Adebiyi Joseph Ayomide",
+        "url": "https://github.com/JoeBuildsThings",
+        "sameAs": [
+          "https://github.com/JoeBuildsThings",
+          "https://www.linkedin.com/in/joseph-ayomide-adebiyi-5bb66844b1/",
+          "https://x.com/Adebiyijoseph_"
+        ]
+      }
+    ]
   }
   </script>
   <script src="/static/vendor/geo.lib.js" defer></script>
@@ -58,7 +106,8 @@
       </div>
     </header>
 
-    <section class="command-deck" aria-label="Run reconnaissance">
+    <section class="command-deck" aria-labelledby="pageTitle">
+      <h1 class="deck-title" id="pageTitle">External attack surface recon <span>for any domain, URL or public IP</span></h1>
       <form class="command" id="reconForm" role="search" autocomplete="off" novalidate>
         <label class="sr-only" for="targetInput">Target host, URL, or public IP</label>
         <div class="command-field">
@@ -86,7 +135,7 @@
     </section>
 
     <div class="context-bar">
-      <h1 id="pageTitle"><span class="context-label">Target</span> <span class="target-chip" id="resultTarget">No target</span></h1>
+      <p class="context-target"><span class="context-label">Target</span> <span class="target-chip" id="resultTarget">No target</span></p>
       <div class="run-state" id="runState" data-state="idle" role="status" aria-live="polite" aria-atomic="true">
         <span class="run-state-light" aria-hidden="true"></span>
         <span class="run-state-label" id="statusLabel">Standby</span>
@@ -266,7 +315,18 @@
           <pre class="raw-response" id="rawBox">{}</pre>
         </div>
       </section>
+      <section class="panel about-panel" aria-labelledby="aboutTitle">
+        <div class="panel-heading"><h2 id="aboutTitle">What NetRecon checks</h2><span class="panel-index">Passive by default</span></div>
+        <dl class="about-grid">
+          <div><dt>Web and TLS</dt><dd>Protocol, cipher, issuer, certificate expiry and a weighted security header grade from A+ to F.</dd></div>
+          <div><dt>DNS and mail</dt><dd>A, AAAA, MX, NS, TXT and PTR records, with SPF and DMARC enforcement checked.</dd></div>
+          <div><dt>TCP exposure</dt><dd>22 high signal ports with banners and risk tiers, for allowlisted targets only.</dd></div>
+          <div><dt>Geo</dt><dd>Approximate location, ASN and ISP on a 3D globe rendered in your browser.</dd></div>
+        </dl>
+        <p class="about-note">Private and internal addresses are blocked before any probe. Scan only hosts you own or are authorized to assess. <a href="https://github.com/JoeBuildsThings/NetRecon">Source on GitHub</a>.</p>
+      </section>
     </main>
+    <noscript><p class="noscript-note">NetRecon needs JavaScript to run scans. The API at /api/recon works without it.</p></noscript>
 
     <footer class="statusbar">
       <span class="status-cell"><b>REQ</b><span id="sbElapsed">idle</span></span>

@@ -1,0 +1,32 @@
+# NetRecon
+
+> NetRecon is a free, open source external attack surface workbench. Enter a public domain, URL or IP and it returns DNS and mail posture, TLS certificate health, a graded HTTP security header audit, server disclosures, scoped TCP exposure and an approximate hosting location on an interactive 3D globe.
+
+NetRecon runs passive checks against any valid public target. Active TCP port probing only runs for targets on the operator's server side allowlist. Private, loopback, link local, CGNAT and reserved addresses are rejected before any probe, and every probe is pinned to the validated IP to block DNS rebinding and SSRF.
+
+## Pages
+
+- [Workbench]({{ site }}/): run a scan on a domain, URL or public IP
+- [Privacy]({{ site }}/privacy): what data a scan processes and which providers are involved
+
+## What a scan returns
+
+- Web and TLS: TLS protocol and cipher, certificate issuer, days to expiry, SAN count, single hop redirect inspection, server header disclosures
+- Security headers: weighted 0 to 100 score with an A+ to F grade across HSTS, CSP, X Frame Options, Referrer Policy, Permissions Policy and X Content Type Options
+- DNS and mail: A, AAAA, CNAME, MX, NS, TXT, DMARC and PTR records, DNS and mail provider fingerprinting, SPF and DMARC enforcement
+- TCP exposure: 22 high signal ports with latency, sanitized banners, risk tiering and CDN edge detection (allowlisted targets only)
+- Geo: approximate location, ASN, organization, ISP and timezone, plotted on a locally rendered globe
+- Exports: plain text posture brief and full JSON telemetry
+
+## API
+
+- `POST {{ site }}/api/recon` with JSON body `{"target": "example.com"}` returns the full report as JSON
+- `GET {{ site }}/api/health` returns service status and version
+- Rate limit: 25 requests per 60 seconds per client IP
+
+## Project
+
+- Version: {{ version }}
+- Source: https://github.com/JoeBuildsThings/NetRecon (MIT License)
+- Author: Adebiyi Joseph Ayomide, https://github.com/JoeBuildsThings
+- Use NetRecon only on infrastructure you own or are authorized to assess.
