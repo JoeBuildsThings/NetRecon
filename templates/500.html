@@ -3,44 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0f0d">
+  <meta name="theme-color" content="#101413">
   <title>Server Error | NetRecon</title>
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="NetRecon home">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="12.5"></circle><path d="M5.5 18h25M18 5.5a19 19 0 0 1 0 25M18 5.5a19 19 0 0 0 0 25"></path><circle cx="18" cy="18" r="3"></circle></svg>
-        </span>
-        <span class="brand-name">NETRECON</span>
-        <span class="brand-version">v{{ version }}</span>
-      </a>
-      <div class="topbar-right">
-        <nav class="top-links" aria-label="Main navigation">
-          <a href="/">Workbench</a>
-          <a href="https://github.com/JoeBuildsThings/NetRecon" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="/privacy">Privacy</a>
-        </nav>
-      </div>
-    </header>
-    <main class="error-page is-fault" id="main">
-      <section class="error-card">
-        <p class="error-kicker">Error 500</p>
-        <span class="error-code" aria-hidden="true">500</span>
-        <h1>Engine fault</h1>
-        <p>An unexpected server error interrupted this request. No stack trace was exposed.</p>
-        <div class="error-term"><b>FAULT</b> {{ request.method }} {{ request.path }}  500</div>
-        <div class="error-actions"><a class="scan-button" href="/">Return to workbench</a></div>
-      </section>
-    </main>
-    <footer class="statusbar">
-      <span class="status-cell"><b>NETRECON</b><span>v{{ version }}</span></span>
-      <span class="status-links"><a href="/">Workbench</a><a href="https://github.com/JoeBuildsThings/NetRecon" target="_blank" rel="noopener noreferrer">GitHub</a><a href="/privacy">Privacy</a></span>
-    </footer>
-  </div>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="/">NetRecon</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="https://github.com/JoeBuildsThings/NetRecon#readme">Docs</a>
+        <a href="https://github.com/JoeBuildsThings/NetRecon">GitHub</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap state" id="main">
+    <h1 class="page-title">Something went wrong</h1>
+    <p class="muted">NetRecon could not finish this request. Try again in a moment.</p>
+    <p class="small muted">Error 500</p>
+    <a class="button" href="/">Check a domain</a>
+  </main>
 </body>
 </html>

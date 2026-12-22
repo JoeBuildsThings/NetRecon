@@ -286,7 +286,7 @@ def test_not_found_and_server_error_pages() -> None:
     response = app.test_client().get("/missing-route")
     assert response.status_code == 404
     assert b"Error 404" in response.data
-    assert b"Return to workbench" in response.data
+    assert b"Check a domain" in response.data
 
     with app.test_request_context("/boom"):
         rendered, status = app_module.server_error(RuntimeError("boom"))
@@ -354,6 +354,7 @@ def test_discovery_files_for_search_and_ai_crawlers() -> None:
 def test_home_page_has_single_h1_and_social_metadata() -> None:
     html = app.test_client().get("/").get_data(as_text=True)
     assert html.count("<h1") == 1
-    assert "attack surface" in html.split("<h1", 1)[1].split("</h1>", 1)[0]
+    assert "Check a domain" in html.split("<h1", 1)[1].split("</h1>", 1)[0]
+    assert "attack surface" in html.split('name="description"', 1)[1].split(">", 1)[0]
     for tag in ('property="og:image"', 'name="twitter:card"', 'rel="canonical"', "application/ld+json"):
         assert tag in html

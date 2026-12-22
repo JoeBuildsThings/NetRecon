@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0f0d">
+  <meta name="theme-color" content="#101413">
   <title>NetRecon | External Attack Surface and 3D Geo Intelligence</title>
   <meta name="description" content="External attack surface workbench for DNS and mail posture, TLS inspection, HTTP security headers, scoped TCP exposure, and live 3D IP geolocation.">
   <link rel="canonical" href="https://netrecon.vercel.app/">
@@ -25,7 +25,7 @@
   <meta name="author" content="Adebiyi Joseph Ayomide">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM summary">
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-  <link rel="preload" href="/static/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/styles.css">
   <script type="application/ld+json">
   {
@@ -80,261 +80,158 @@
   <script src="/static/vendor/geo.lib.js" defer></script>
   <script src="/static/globe.js" defer></script>
   <script src="/static/api.js" defer></script>
+  <script src="/static/report.js" defer></script>
   <script src="/static/render.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#mainContent">Skip to results</a>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="NetRecon home">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="12.5"></circle><path d="M5.5 18h25M18 5.5a19 19 0 0 1 0 25M18 5.5a19 19 0 0 0 0 25"></path><circle cx="18" cy="18" r="3"></circle></svg>
-        </span>
-        <span class="brand-name">NETRECON</span>
-        <span class="brand-version">v{{ version }}</span>
-      </a>
-      <div class="topbar-right">
-        <nav class="top-links" aria-label="Main navigation">
-          <a href="https://github.com/JoeBuildsThings/NetRecon#readme" target="_blank" rel="noopener noreferrer">Docs</a>
-          <a href="https://github.com/JoeBuildsThings/NetRecon" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="/privacy">Privacy</a>
-        </nav>
-        <button type="button" class="api-indicator" id="apiIndicator" data-state="checking" title="Engine connectivity. Click to check again.">
-          <span class="api-dot" aria-hidden="true"></span>
-          <span class="api-label" id="apiStatus" role="status" aria-live="polite">CHECKING ENGINE</span>
-        </button>
-      </div>
-    </header>
-
-    <section class="command-deck" aria-labelledby="pageTitle">
-      <h1 class="deck-title" id="pageTitle">External attack surface recon <span>for any domain, URL or public IP</span></h1>
-      <form class="command" id="reconForm" role="search" autocomplete="off" novalidate>
-        <label class="sr-only" for="targetInput">Target host, URL, or public IP</label>
-        <div class="command-field">
-          <span class="command-prompt" aria-hidden="true">&gt;</span>
-          <input id="targetInput" name="target" type="text" inputmode="url" placeholder="target: domain, url or ip" maxlength="255" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" required aria-describedby="targetHelp">
-          <kbd class="shortcut-hint" aria-hidden="true">/</kbd>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="/">NetRecon</a>
+      <form class="header-form" id="headerForm" role="search" autocomplete="off" novalidate hidden>
+        <label class="sr-only" for="headerInput">Domain, URL or public IP</label>
+        <div class="field-row">
+          <input id="headerInput" type="text" inputmode="url" maxlength="255" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="headerError">
+          <button class="button-main" type="submit">Check</button>
         </div>
-        <button class="scan-button" id="scanBtn" type="submit">
-          <span id="scanBtnText">Run recon</span>
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 10h12m-5-5 5 5-5 5"></path></svg>
-        </button>
+        <p class="field-error" id="headerError" role="alert" hidden></p>
       </form>
+      <nav class="site-nav" id="siteNav" aria-label="Main navigation">
+        <a href="https://github.com/JoeBuildsThings/NetRecon#readme">Docs</a>
+        <a href="https://github.com/JoeBuildsThings/NetRecon">GitHub</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
+    </div>
+  </header>
 
-      <div class="deck-meta">
-        <div class="scope-row" aria-label="Scan scope">
-          <span class="scope-chip is-on"><span class="scope-led" aria-hidden="true"></span>Passive<b>ON</b></span>
-          <span class="scope-chip is-locked" title="Active TCP probing runs only for targets on the server allowlist">
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg>
-            Active TCP<b>ALLOWLIST</b>
-          </span>
+  <main class="wrap" id="main">
+    <section class="start" id="startView">
+      <div class="start-copy">
+        <h1>Check a domain</h1>
+        <p class="muted">See its security headers, certificate, DNS and mail records, and hosting location.</p>
+        <form id="startForm" role="search" autocomplete="off" novalidate>
+          <label for="startInput">Domain, URL or public IP</label>
+          <div class="field-row">
+            <input id="startInput" type="text" inputmode="url" placeholder="example.com" maxlength="255" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-describedby="startError startNote">
+            <button class="button-main" type="submit">Check</button>
+          </div>
+          <p class="field-error" id="startError" role="alert" hidden></p>
+        </form>
+        <p class="small muted" id="startNote">Only check domains you own or have permission to test.</p>
+        <noscript><p class="small">Checks need JavaScript. The API at /api/recon works without it.</p></noscript>
+        <div class="recent" id="recentBlock" hidden>
+          <h2 class="small">Recent</h2>
+          <ul id="recentList"></ul>
         </div>
-        <div class="recent-targets" id="recentTargets" aria-label="Quick or recent targets"></div>
       </div>
-      <p class="sr-only" id="targetHelp">Passive DNS, TLS, header, and geolocation checks run for every valid public target. TCP probes run only for targets inside the operator scope. Pasting a full URL works; the host is extracted on the server.</p>
+      <div class="start-globe" id="startGlobe">
+        <canvas id="geoGlobe" tabindex="0" role="img" aria-label="Globe"></canvas>
+      </div>
     </section>
 
-    <div class="context-bar">
-      <p class="context-target"><span class="context-label">Target</span> <span class="target-chip" id="resultTarget">No target</span></p>
-      <div class="run-state" id="runState" data-state="idle" role="status" aria-live="polite" aria-atomic="true">
-        <span class="run-state-light" aria-hidden="true"></span>
-        <span class="run-state-label" id="statusLabel">Standby</span>
-        <span class="run-state-detail" id="statusDetail">Ready for target input</span>
-        <span class="run-state-code" id="statusCode">NR 00</span>
-      </div>
-    </div>
+    <section class="state" id="checkingView" aria-busy="true" hidden>
+      <h2 class="page-title" aria-level="1" id="checkingTitle" tabindex="-1">Checking</h2>
+      <p class="muted">Looking up DNS records, checking the certificate, reading HTTP headers and finding the hosting location.</p>
+    </section>
 
-    <ol class="module-strip" id="moduleStrip" aria-label="Recon modules">
-      <li class="module" data-module="geo" data-state="ready"><span class="module-name">Geo</span><span class="module-state">READY</span></li>
-      <li class="module" data-module="web" data-state="ready"><span class="module-name">Web and TLS</span><span class="module-state">READY</span></li>
-      <li class="module" data-module="dns" data-state="ready"><span class="module-name">DNS and Mail</span><span class="module-state">READY</span></li>
-      <li class="module" data-module="ports" data-state="ready"><span class="module-name">TCP Exposure</span><span class="module-state">READY</span></li>
-    </ol>
+    <section class="state" id="failedView" hidden>
+      <h2 class="page-title" aria-level="1" id="failedTitle" tabindex="-1">Could not check</h2>
+      <p class="muted" id="failedText"></p>
+      <button class="button" type="button" id="retryBtn">Try again</button>
+    </section>
 
-    <div class="alert-banner" id="errorBox" role="alert" aria-live="assertive" hidden></div>
-
-    <main class="main-content" id="mainContent">
-      <div class="console-grid">
-        <section class="panel globe-module" aria-labelledby="geoTitle">
-          <div class="panel-heading">
-            <h2 id="geoTitle">Hosting location</h2>
-            <span class="lock-badge" id="globeLockBadge" data-state="idle">ORBIT STANDBY</span>
+    <div class="results" id="resultsView" hidden>
+      <section aria-labelledby="resultHost">
+        <div class="result-head">
+          <div class="result-name">
+            <h2 class="page-title" aria-level="1" id="resultHost" tabindex="-1">Results</h2>
+            <p class="small muted" id="resultTime"></p>
           </div>
-
-          <div class="globe-stage">
-            <canvas id="geoGlobe" tabindex="0" data-origin="38.95,-77.45" data-origin-label="Probe origin" role="img" aria-label="Interactive 3D globe. Drag to rotate, scroll or pinch to zoom, double tap to zoom in, arrow keys to rotate."></canvas>
-            <div class="globe-hud" id="globeHud" aria-hidden="true">
-              <span id="hudCountry">Drag to rotate</span>
-              <span id="hudCoords">Scroll or pinch to zoom</span>
-            </div>
-            <div class="globe-controls" role="group" aria-label="Globe controls">
-              <button type="button" class="globe-btn" id="globeZoomInBtn" aria-label="Zoom in">+</button>
-              <button type="button" class="globe-btn" id="globeZoomOutBtn" aria-label="Zoom out">&minus;</button>
-              <button type="button" class="globe-btn" id="globeResetBtn">Reset</button>
-              <button type="button" class="globe-btn" id="globePauseBtn" aria-pressed="false">Pause</button>
+          <div class="actions">
+            <button class="button" type="button" id="againBtn">Check again</button>
+            <button class="button" type="button" id="copyBtn">Copy summary</button>
+            <button class="button" type="button" id="exportBtn">Export JSON</button>
+          </div>
+        </div>
+        <p class="notice" id="partialNotice" role="status" hidden><svg class="icon icon-warn" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.25L14.5 13.5H1.5ZM8 6.5v3M8 11.4v.1"></path></svg><span id="partialText"></span></p>
+        <div class="summary">
+          <div class="summary-grade">
+            <div class="grade" id="gradeLetter" hidden></div>
+            <div>
+              <h3 id="gradeTitle">Header grade</h3>
+              <p class="muted" id="gradeText"></p>
             </div>
           </div>
-
-          <div class="geo-telemetry" aria-live="polite">
-            <div class="geo-primary">
-              <strong id="geoPlace">Run a scan to locate the host</strong>
-              <span id="geoNetwork">ASN and network owner appear after resolution</span>
+          <div class="summary-place">
+            <div class="result-globe" id="resultGlobe"></div>
+            <div class="small">
+              <h3><span class="sr-only">Hosting location: </span><span id="placeName"></span></h3>
+              <p class="muted" id="placeNote"></p>
+              <p class="muted" id="placeNetwork"></p>
             </div>
-            <dl class="geo-readouts">
-              <div><dt>Coordinates</dt><dd id="geoCoords">Standby</dd></div>
-              <div><dt>Source</dt><dd id="geoSource">Local render</dd></div>
-              <div><dt>Lookup</dt><dd id="geoTimestamp">Not run</dd></div>
-            </dl>
           </div>
-          <p class="map-disclaimer">Approximate network location. Natural Earth borders rendered locally, no map tiles.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="findingsTitle">
+        <h2 id="findingsTitle">Findings</h2>
+        <p class="ruled" id="findingNone" hidden></p>
+        <ul class="findings" id="findingList"></ul>
+      </section>
+
+      <section id="headerSection" aria-labelledby="headersTitle">
+        <div class="section-head">
+          <h2 id="headersTitle">Security headers</h2>
+          <button class="toggle" type="button" id="headerToggle" aria-expanded="false" aria-controls="headerTable"><span id="headerToggleText">Show all</span><svg class="icon icon-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+        </div>
+        <table class="table" id="headerTable" aria-labelledby="headersTitle" hidden>
+          <thead><tr><th scope="col">Header</th><th scope="col">Status</th><th scope="col">Points</th></tr></thead>
+          <tbody id="headerRows"></tbody>
+        </table>
+      </section>
+
+      <div class="columns">
+        <section aria-labelledby="tlsTitle"><h2 id="tlsTitle">Certificate and TLS</h2><dl class="rows" id="tlsRows"></dl></section>
+        <section aria-labelledby="dnsTitle"><h2 id="dnsTitle">DNS and mail</h2><dl class="rows" id="dnsRows"></dl></section>
+        <section aria-labelledby="portsTitle">
+          <h2 id="portsTitle">Open ports</h2>
+          <dl class="rows" id="portRows"></dl>
+          <div class="ruled small"><p id="portTitle"></p><p class="muted" id="portNote"></p></div>
         </section>
-
-        <div class="console-main">
-          <section class="panel summary-section" aria-labelledby="summaryTitle">
-            <h2 class="sr-only" id="summaryTitle">Target overview</h2>
-            <div class="summary-grid" id="summaryGrid" aria-live="polite">
-              <article class="summary-card summary-grade">
-                <span class="summary-label">Web posture</span>
-                <strong class="summary-value tone-muted" id="metricGrade">N/A</strong>
-                <span class="summary-note" id="metricScore">TLS and HTTP controls</span>
-              </article>
-              <article class="summary-card">
-                <span class="summary-label">Primary IP</span>
-                <strong class="summary-value summary-value-muted" id="metricIp">Awaiting scan</strong>
-                <span class="summary-note" id="metricHost">Resolved public address</span>
-              </article>
-              <article class="summary-card">
-                <span class="summary-label">TCP exposure</span>
-                <strong class="summary-value tone-muted" id="metricPorts">N/A</strong>
-                <span class="summary-note" id="metricPortNote">Scoped active probe status</span>
-              </article>
-              <article class="summary-card">
-                <span class="summary-label">Scan latency</span>
-                <strong class="summary-value summary-time" id="metricTime">Not run</strong>
-                <span class="summary-note" id="metricDuration">Elapsed time unavailable</span>
-              </article>
-            </div>
-          </section>
-
-          <section class="panel risk-panel" aria-labelledby="riskTitle">
-            <div class="panel-heading">
-              <h2 id="riskTitle">Findings</h2>
-              <span class="panel-index">By severity</span>
-            </div>
-            <div class="risk-list" id="riskList" aria-live="polite">
-              <div class="empty-inline">
-                <div>
-                  <strong>No findings yet</strong>
-                  <p>Run a public target to grade TLS, headers, mail controls and exposure.</p>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
       </div>
 
-      <section class="panel findings-panel" aria-labelledby="findingsTitle" aria-busy="false" id="workbench">
-        <div class="panel-heading findings-heading">
-          <h2 id="findingsTitle">Technical details</h2>
-          <div class="export-actions">
-            <button class="quiet-button" type="button" id="copyReportBtn" disabled>Copy brief</button>
-            <button class="quiet-button" type="button" id="exportJsonBtn" disabled>Export JSON</button>
-          </div>
+      <section aria-labelledby="moreTitle">
+        <h2 id="moreTitle">All details</h2>
+        <div class="more-block">
+          <h3><button type="button" class="row-button more-toggle" aria-expanded="false" aria-controls="detailPanel">
+            <span class="more-title">Network and server</span>
+            <svg class="icon icon-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg>
+          </button></h3>
+          <div id="detailPanel" hidden><dl class="rows rows-wide" id="detailRows"></dl></div>
         </div>
-        <div class="tabs" role="tablist" aria-label="Finding categories">
-          <button type="button" class="tab-button is-active" id="tab-overview" role="tab" aria-selected="true" aria-controls="panel-overview" tabindex="0" data-tab="overview">Overview</button>
-          <button type="button" class="tab-button" id="tab-web" role="tab" aria-selected="false" aria-controls="panel-web" tabindex="-1" data-tab="web">Web and TLS</button>
-          <button type="button" class="tab-button" id="tab-dns" role="tab" aria-selected="false" aria-controls="panel-dns" tabindex="-1" data-tab="dns">DNS and Mail</button>
-          <button type="button" class="tab-button" id="tab-ports" role="tab" aria-selected="false" aria-controls="panel-ports" tabindex="-1" data-tab="ports">TCP ports</button>
-          <button type="button" class="tab-button" id="tab-raw" role="tab" aria-selected="false" aria-controls="panel-raw" tabindex="-1" data-tab="raw">Raw JSON</button>
+        <div class="more-block" id="recordBlock">
+          <h3><button type="button" class="row-button more-toggle" aria-expanded="false" aria-controls="recordPanel">
+            <span class="more-title">DNS records</span>
+            <svg class="icon icon-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg>
+          </button></h3>
+          <div id="recordPanel" hidden><dl class="rows rows-wide rows-mono" id="recordRows"></dl></div>
         </div>
-
-        <div class="tab-panel is-active" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
-          <div class="empty-state" id="overviewEmpty">
-            <strong>Waiting for target telemetry</strong>
-            <span>Host, routing, ASN, edge and module states land here.</span>
-          </div>
-          <div class="key-value-grid" id="overviewGrid" hidden></div>
-        </div>
-
-        <div class="tab-panel" id="panel-web" role="tabpanel" aria-labelledby="tab-web" tabindex="0" hidden>
-          <div class="empty-state" id="webEmpty">
-            <strong>No web posture data</strong>
-            <span>TLS, certificate, headers and redirects land here.</span>
-          </div>
-          <div id="webBox" hidden>
-            <div class="posture-score">
-              <div><span class="summary-label">Posture score</span><strong id="scoreValue">0 / 100</strong></div>
-              <div class="score-track"><span id="scoreFill"></span></div>
-              <span class="score-grade" id="scoreGrade">N/A</span>
-            </div>
-            <div class="subheading"><h3>TLS and endpoint</h3><span>Pinned socket</span></div>
-            <div class="key-value-grid" id="tlsGrid"></div>
-            <div class="subheading"><h3>HTTP security headers</h3><span>Weighted audit</span></div>
-            <ul class="finding-list" id="headerList"></ul>
-            <div id="webExtras"></div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="panel-dns" role="tabpanel" aria-labelledby="tab-dns" tabindex="0" hidden>
-          <div class="empty-state" id="dnsEmpty">
-            <strong>No DNS telemetry</strong>
-            <span>Records, PTR, SPF and DMARC land here.</span>
-          </div>
-          <div id="dnsBox" hidden>
-            <div class="key-value-grid" id="dnsSummary"></div>
-            <div class="subheading"><h3>Resolved records</h3><span>DNS answers</span></div>
-            <div id="dnsRecords"></div>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="panel-ports" role="tabpanel" aria-labelledby="tab-ports" tabindex="0" hidden>
-          <div class="port-summary" id="portSummary"></div>
-          <div class="empty-state" id="portsEmpty">
-            <strong>No port scan results</strong>
-            <span>Open ports and banners appear after an in scope probe.</span>
-          </div>
-          <div class="table-wrap" id="portsTableWrap" hidden>
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Port</th>
-                  <th scope="col">Service</th>
-                  <th scope="col">Latency</th>
-                  <th scope="col">Risk</th>
-                  <th scope="col">Banner</th>
-                  <th scope="col">State</th>
-                </tr>
-              </thead>
-              <tbody id="portsBody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="tab-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw" tabindex="0" hidden>
-          <pre class="raw-response" id="rawBox">{}</pre>
+        <div class="more-block">
+          <h3><button type="button" class="row-button more-toggle" aria-expanded="false" aria-controls="rawPanel">
+            <span class="more-title">Raw JSON</span>
+            <svg class="icon icon-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg>
+          </button></h3>
+          <div id="rawPanel" hidden><pre class="raw" id="rawJson" tabindex="0" aria-label="Raw JSON"></pre></div>
         </div>
       </section>
-      <section class="panel about-panel" aria-labelledby="aboutTitle">
-        <div class="panel-heading"><h2 id="aboutTitle">What NetRecon checks</h2><span class="panel-index">Passive by default</span></div>
-        <dl class="about-grid">
-          <div><dt>Web and TLS</dt><dd>Protocol, cipher, issuer, certificate expiry and a weighted security header grade from A+ to F.</dd></div>
-          <div><dt>DNS and mail</dt><dd>A, AAAA, MX, NS, TXT and PTR records, with SPF and DMARC enforcement checked.</dd></div>
-          <div><dt>TCP exposure</dt><dd>22 high signal ports with banners and risk tiers, for allowlisted targets only.</dd></div>
-          <div><dt>Geo</dt><dd>Approximate location, ASN and ISP on a 3D globe rendered in your browser.</dd></div>
-        </dl>
-        <p class="about-note">Private and internal addresses are blocked before any probe. Scan only hosts you own or are authorized to assess. <a href="https://github.com/JoeBuildsThings/NetRecon">Source on GitHub</a>.</p>
-      </section>
-    </main>
-    <noscript><p class="noscript-note">NetRecon needs JavaScript to run scans. The API at /api/recon works without it.</p></noscript>
+    </div>
+  </main>
 
-    <footer class="statusbar">
-      <span class="status-cell"><b>REQ</b><span id="sbElapsed">idle</span></span>
-      <span class="status-cell"><b>MOD</b><span id="sbModules">0/4</span></span>
-      <span class="status-cell"><b>UTC</b><time id="sbClock">00:00:00</time></span>
-      <span class="status-links"><a href="https://github.com/JoeBuildsThings/NetRecon" target="_blank" rel="noopener noreferrer">GitHub</a><a href="/privacy">Privacy</a><span>v{{ version }}</span></span>
-    </footer>
-  </div>
+  <footer class="wrap site-footer" id="siteFooter" hidden>
+    <a href="https://github.com/JoeBuildsThings/NetRecon">GitHub</a>
+    <a href="/privacy">Privacy</a>
+    <span>Version {{ version }}</span>
+  </footer>
 </body>
 </html>
