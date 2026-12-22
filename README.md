@@ -13,12 +13,12 @@
     <img src="https://github.com/JoeBuildsThings/NetRecon/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI Status">
   </a>
   <a href="https://netrecon.vercel.app">
-    <img src="https://img.shields.io/badge/Live_Workbench-netrecon.vercel.app-39ff88?style=flat-square&labelColor=0c120f" alt="Live Workbench">
+    <img src="https://img.shields.io/badge/Live_Workbench-netrecon.vercel.app-e4e8e6?style=flat-square&labelColor=101413" alt="Live Workbench">
   </a>
-  <img src="https://img.shields.io/badge/Version-2.2.0-1e2d25?style=flat-square&labelColor=0c120f" alt="Version 2.2.0">
-  <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-1e2d25?style=flat-square&labelColor=0c120f" alt="Python 3.11 and 3.12">
+  <img src="https://img.shields.io/badge/Version-2.2.0-313936?style=flat-square&labelColor=101413" alt="Version 2.2.0">
+  <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-313936?style=flat-square&labelColor=101413" alt="Python 3.11 and 3.12">
   <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-MIT-1e2d25?style=flat-square&labelColor=0c120f" alt="MIT License">
+    <img src="https://img.shields.io/badge/License-MIT-313936?style=flat-square&labelColor=101413" alt="MIT License">
   </a>
 </p>
 
@@ -39,7 +39,7 @@
 
 NetRecon consolidates passive external reconnaissance and operator-scoped active probing into a lightweight web console engineered for predictable security boundaries. Every public domain, URL, or IP target is validated and pinned to a globally routable IP before any outbound probe runs.
 
-The frontend renders an interactive 3D orthographic globe on HTML5 Canvas using Natural Earth 1:110m country borders (world-atlas) and a locally bundled d3-geo projection, with great circle trajectory arcs, country hover readouts, drag with inertia, wheel and pinch zoom, and keyboard control. Every script, dataset, and font (JetBrains Mono, IBM Plex Sans) is served from NetRecon itself: no third-party CDN scripts, external map tiles, or remote web fonts.
+The page shows the header grade first, then findings with a suggested fix for each one, then the details. A globe drawn on HTML5 Canvas from Natural Earth 1:110m country borders (world-atlas) marks the approximate hosting location. It uses a locally bundled d3-geo projection, so no map tiles or third party scripts load. The design rules are in [DESIGN.md](DESIGN.md).
 
 ---
 
@@ -47,7 +47,7 @@ The frontend renders an interactive 3D orthographic globe on HTML5 Canvas using 
 
 ```mermaid
 flowchart LR
-    UI["Browser Workbench<br/>app.js / globe.js / render.js / api.js<br/>Strict self-only CSP"]
+    UI["Browser Workbench<br/>app.js / report.js / render.js / globe.js / api.js<br/>Strict self-only CSP"]
     API["Flask Controller<br/>app.py"]
     RL["Rate Limiter<br/>Upstash Redis / LRU Fallback"]
     VAL["SSRF & Target Shield<br/>recon/validator.py"]
@@ -79,11 +79,11 @@ flowchart LR
 
 | Module | Telemetry & Signals |
 | :--- | :--- |
-| **3D Geo Tracking** | Local HTML5 Canvas orthographic globe with Natural Earth country borders, hover country and coordinate readout, drag with inertia, wheel and pinch zoom, double tap zoom, keyboard rotation, pause and reduced motion support, great circle arc from the probe origin, ASN, organization, ISP, timezone, and source timestamp. |
+| **Hosting location** | Approximate city, country, ASN and network owner, marked on a local HTML5 Canvas globe with drag, pinch, double tap and keyboard control, plus reduced motion support. |
 | **Web & TLS Posture** | Pinned-socket HTTPS/HTTP probing (including direct public IPv4/IPv6 targets), TLS protocol and cipher suite, CA issuer, certificate expiry countdown, SAN count, weighted 0 to 100 security header grading (`A+` to `F`), server header disclosures, and single-hop redirect SSRF inspection. |
-| **DNS & Mail Posture** | Concurrent `A`, `AAAA`, `CNAME`, `MX`, `NS`, `TXT`, `_dmarc`, and reverse `PTR` resolution with DNS/mail provider fingerprinting plus SPF (`-all`, `~all`, `?all`, `+all`) and DMARC enforcement evaluation. |
+| **DNS & Mail Posture** | Concurrent `A`, `AAAA`, `CNAME`, `MX`, `NS`, `TXT`, `_dmarc`, and reverse `PTR` resolution with DNS/mail provider fingerprinting plus SPF (`-all`, `~all`, `?all`, `+all`) and DMARC enforcement evaluation. A subdomain without its own DMARC record is checked against the parent domain policy (RFC 9989), including the `sp` tag. |
 | **Scoped TCP Exposure** | Concurrent probing across 22 high-signal TCP ports with connection latency, sanitized service banners, risk tiering, and CDN/edge network attribution. |
-| **Reporting & Exports** | One-click plain-text executive posture brief (`Copy brief`) and full raw telemetry export (`Export JSON`). |
+| **Findings and exports** | Each finding explains the issue and gives a suggested value to copy where one applies. `Copy summary` gives a plain text report and `Export JSON` gives the full response. |
 
 ---
 
@@ -197,6 +197,7 @@ pytest tests/ -v --cov=recon --cov=app --cov-report=term-missing --tb=short
 ```text
 NetRecon/
 ├── .github/workflows/ci.yml
+├── DESIGN.md
 ├── app.py
 ├── vercel.json
 ├── requirements.txt
@@ -220,6 +221,7 @@ NetRecon/
 │   ├── fonts/
 │   ├── vendor/geo.lib.js
 │   ├── render.js
+│   ├── report.js
 │   └── styles.css
 ├── templates/
 │   ├── 404.html
@@ -227,6 +229,8 @@ NetRecon/
 │   ├── index.html
 │   └── privacy.html
 └── tests/
+    ├── test_dmarc.py
+    ├── test_report.py
     └── test_security.py
 ```
 
