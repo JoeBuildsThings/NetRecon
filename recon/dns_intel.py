@@ -30,6 +30,8 @@ def _query_records(qname: str, rdtype: str) -> list[str] | None:
                 records.append(joined)
             else:
                 records.append(rdata.to_text().strip('"'))
+        # Keep mail policies ahead of the cap, so a long TXT answer cannot hide them.
+        records.sort(key=lambda rec: not rec.lower().startswith(("v=spf1", "v=dmarc1")))
         return records[:12]
     except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer) as exc:
         log_event(logger, logging.DEBUG, "dns_query_empty", qname=qname, rdtype=rdtype, error_type=type(exc).__name__)

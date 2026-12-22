@@ -86,3 +86,19 @@ def test_public_suffix_markers_set_the_organizational_domain() -> None:
         "b.test",
         REJECT,
     )
+
+
+def test_long_txt_answers_do_not_hide_the_spf_record(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Record:
+        def __init__(self, text: str) -> None:
+            self.strings = [text.encode()]
+
+    class _Resolver:
+        def resolve(self, *_args):
+            return [_Record(f"verification={n}") for n in range(20)] + [_Record("v=spf1 ~all")]
+
+    monkeypatch.setattr(dns_intel, "_make_resolver", lambda: _Resolver())
+    records = dns_intel._query_records("example.com", "TXT")
+    assert records is not None
+    assert len(records) == 12
+    assert dns_intel.evaluate_spf_policy(records)[0] is True
