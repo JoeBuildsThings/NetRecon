@@ -135,7 +135,7 @@ def privacy():
 
 
 SITE_URL = "https://netrecon.vercel.app"
-SITE_LASTMOD = "2026-12-07"
+SITE_LASTMOD = "2026-12-22"
 
 # Search and AI crawlers that are explicitly welcome to index the public pages.
 INDEXING_AGENTS = (
@@ -229,6 +229,7 @@ def _dns_fallback() -> dict:
             "dmarc_configured": False,
             "dmarc_policy": "unavailable",
             "dmarc_status": "Unavailable",
+            "dmarc_domain": "",
         },
     }
 
